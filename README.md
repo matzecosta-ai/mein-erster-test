@@ -6,6 +6,8 @@
 - [Kurven-Quest](analysis-quest/): Analysis
 - [Zufalls-Quest](stochastik-quest/): Stochastik
 
+Zu fast allen Aufgabentypen gibt es Erklärvideos vom YouTube-Kanal MathemaTrick, Übersicht: [ERKLAERVIDEOS.md](ERKLAERVIDEOS.md).
+
 ---
 
 BVG-Abfahrten in meiner Nähe, per GPS.

@@ -285,7 +285,7 @@ def({ id: 'fkt_umkehr', ch: 'fkt', name: 'Umkehrfunktion', lvl: 2, gen() {
 // =====================================================================
 function powerRuleSteps(c, name = 'f') {
   const d = c.length - 1, out = [];
-  c.forEach((k, i) => { const e = d - i; if (!k) return; out.push(e === 0 ? `${n(k)} → 0 (Konstante fällt weg)` : `${poly([k, ...Array(e).fill(0)])} → ${e}${Math.abs(k) === 1 && e > 1 ? (k < 0 ? '·(−1)·' : '') : '·' + p(k) + (e > 1 ? '·' : '')}${e - 1 ? pw('x', e - 1) : ''} =${poly([k * e, ...Array(e - 1).fill(0)])}`); });
+  c.forEach((k, i) => { const e = d - i; if (!k) return; out.push(e === 0 ? `${n(k)} → 0 (Konstante fällt weg)` : `${poly([k, ...Array(e).fill(0)])} → ${e}${Math.abs(k) === 1 && e > 1 ? (k < 0 ? '·(−1)·' : '') : '·' + p(k) + (e > 1 ? '·' : '')}${e - 1 ? pw('x', e - 1) : ''} = ${poly([k * e, ...Array(e - 1).fill(0)])}`); });
   return `Potenzregel (x<sup>n</sup> → n·x<sup>n−1</sup>) für jeden Summanden:<ul class="calc">${out.map(o => `<li>${o}</li>`).join('')}</ul>`;
 }
 def({ id: 'abl_poly', ch: 'abl', name: 'Ganzrationale Funktion ableiten', lvl: 1, gen() {
