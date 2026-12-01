@@ -6,7 +6,7 @@
 - [Kurven-Quest](analysis-quest/): Analysis
 - [Zufalls-Quest](stochastik-quest/): Stochastik
 
-Zu fast allen Aufgabentypen gibt es Erklärvideos vom YouTube-Kanal MathemaTrick, Übersicht: [ERKLAERVIDEOS.md](ERKLAERVIDEOS.md).
+Zu jedem Aufgabentyp gibt es Erklärvideos auf YouTube (MathemaTrick und Mathe by Daniel Jung), Übersicht: [ERKLAERVIDEOS.md](ERKLAERVIDEOS.md).
 
 ---
 

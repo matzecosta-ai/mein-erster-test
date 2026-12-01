@@ -65,7 +65,7 @@ function checkBadges() {
 // ---------- Erklärvideos (YouTube) ----------
 const VIDEOS = (window.Videos && window.Videos.byType) || {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const videoLinks = list => list.map(v => `<a class="video-row" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener"><span class="vi">▶</span><span class="vt"><b>${esc(v.t)}</b><small>MathemaTrick auf YouTube${v.len ? ' · ' + esc(v.len) + ' min' : ''}</small></span></a>`).join('');
+const videoLinks = list => list.map(v => `<a class="video-row" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener"><span class="vi">▶</span><span class="vt"><b>${esc(v.t)}</b><small>${esc(v.ch || 'YouTube')} auf YouTube${v.len ? ' · ' + esc(v.len) + ' min' : ''}</small></span></a>`).join('');
 
 // ---------- Effekte ----------
 function toast(msg) { const box = $('#toasts'); while (box.children.length >= 3) box.firstChild.remove(); const t = el('div', 'toast', msg); box.appendChild(t); setTimeout(() => t.remove(), 3100); }
@@ -149,7 +149,7 @@ function openChapter(id) {
   // Erklärvideos zu allen Aufgabentypen des Kapitels (ohne Doppelte)
   const seen = new Set(), list = [];
   for (const t of A.TYPES.filter(t => t.ch === id)) for (const v of VIDEOS[t.id] || []) if (!seen.has(v.id)) { seen.add(v.id); list.push(v); }
-  $('#ch-videos').innerHTML = list.length ? `<h2 class="sec">🎬 Erklärvideos (MathemaTrick)</h2>${videoLinks(list)}` : '';
+  $('#ch-videos').innerHTML = list.length ? `<h2 class="sec">🎬 Erklärvideos</h2>${videoLinks(list)}` : '';
   show('chapter');
 }
 
@@ -360,7 +360,7 @@ function onHelp() {
     const sol = el('div', 'hint sol', `<div class="hint-title">📖 Lösungsweg Schritt für Schritt</div><ol>${task.steps.map(s => `<li>${s}</li>`).join('')}</ol>`);
     box.appendChild(sol);
     const vids = VIDEOS[task.typeId];
-    if (vids) box.appendChild(el('div', 'videos', `<div class="hint-title">🎬 Noch unklar? Schau dir das Erklärvideo an</div>${videoLinks(vids)}`));
+    if (vids) box.appendChild(el('div', 'videos', `<div class="hint-title">🎬 Noch unklar? Schau dir ${vids.length > 1 ? 'die Erklärvideos' : 'das Erklärvideo'} an</div>${videoLinks(vids)}`));
     if (round.mode === 'daily') { /* Aufgabe zählt als gesehen, Ergebnis wird beim Weitergehen notiert */ }
     if (!ts.done) feedback('info', task.type === 'choice' ? 'Jetzt du: Wähle die richtige Antwort – oder geh direkt weiter.' : 'Jetzt du: Tipp das Ergebnis ein, damit es sitzt – oder geh direkt weiter.');
   }
