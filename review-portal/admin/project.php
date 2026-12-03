@@ -197,7 +197,8 @@ if ($m = flash()): ?><p class="<?= str_starts_with($m, 'Fehler') ? 'bad' : 'ok' 
                 <span class="right">
                     <a href="<?= h($link) ?>&amp;v=<?= (int)$v['id'] ?>" target="_blank">Ansehen</a> ·
                     <a href="export.php?version=<?= (int)$v['id'] ?>">CSV</a> ·
-                    <a href="export.php?version=<?= (int)$v['id'] ?>&amp;format=edl">EDL-Marker</a>
+                    <a href="export.php?version=<?= (int)$v['id'] ?>&amp;format=edl">EDL (Resolve)</a> ·
+                    <a href="export.php?version=<?= (int)$v['id'] ?>&amp;format=avid">Avid-Marker</a>
                 </span>
             </div>
             <?php if ($v['note']): ?><p class="muted"><?= h($v['note']) ?></p><?php endif; ?>

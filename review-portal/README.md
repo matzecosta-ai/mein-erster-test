@@ -20,7 +20,7 @@ Ein eigenes, schlankes Frame.io für dein Strato-Webhosting. Kunden öffnen eine
 - Geheimen Link kopieren oder neu erzeugen; Passwort setzen oder entfernen; Download erlauben oder sperren
 - Versionen hochladen, direkt im Browser in Stücken (umgeht Stratos Upload-Grenze) oder per FTP
 - Übersicht der offenen Kommentare pro Projekt und Version
-- Export pro Version als **CSV** (Excel) oder als **EDL mit Markern** zum Import in Premiere, DaVinci Resolve oder Avid
+- Export pro Version als **CSV** (Excel), als **EDL mit Markern** für DaVinci Resolve oder als **Avid-Marker-Datei** für Media Composer
 
 ## Voraussetzungen
 
@@ -49,9 +49,12 @@ Ein eigenes, schlankes Frame.io für dein Strato-Webhosting. Kunden öffnen eine
 3. **Link kopieren** und an den Kunden schicken, bei Passwort das Passwort am besten auf einem anderen Weg.
 4. Kommentare erscheinen beim Kunden und bei dir. Offene Kommentare zählt die Projektliste.
 5. Für Änderungen eine **neue Version** hochladen. Der Kunde sieht automatisch die neueste und kann über die Auswahlliste ältere Versionen samt Kommentaren aufrufen.
-6. Kommentare als **EDL** exportieren und als Marker in den Schnitt importieren:
-   - *DaVinci Resolve:* Media Pool > Timeline rechtsklicken > *Timelines > Import > Timeline Markers from EDL*
-   - *Premiere Pro:* über *Datei > Importieren* (EDL) oder mit einem Marker-Import-Skript; alternativ die CSV nutzen
+6. Kommentare als Marker in den Schnitt holen:
+   - *Avid Media Composer:* bei der Version auf **„Avid-Marker“** klicken. Dann in Avid die Sequenz öffnen, *Tools > Markers*, im Marker-Fenster rechte Maustaste > **Import Markers** und die .txt-Datei wählen.
+     Offene Kommentare werden rot, erledigte grün, alle liegen auf Spur V1. Antworten stehen im Markertext, und mehrere Kommentare auf demselben Frame werden zu einem Marker zusammengefasst (Avid erlaubt nur einen Marker pro Frame).
+     Wichtig: Die Sequenz braucht dieselbe Framerate und denselben Start-Timecode wie bei der Version eingetragen, sonst landen die Marker an der falschen Stelle oder gar nicht.
+   - *DaVinci Resolve:* **„EDL (Resolve)“** exportieren, dann Media Pool > Timeline rechtsklicken > *Timelines > Import > Timeline Markers from EDL*
+   - *Premiere Pro:* die CSV nutzen (z. B. mit einem Marker-Import-Skript oder -Plugin)
 
 ## Große Dateien
 

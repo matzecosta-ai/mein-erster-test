@@ -15,6 +15,52 @@ $fps = (float)$v['fps'];
 $start = (int)$v['start_frame'];
 $fileBase = safe_filename($v['project_name'] . ' ' . $v['label']);
 
+if (($_GET['format'] ?? '') === 'avid') {
+    // Avid Media Composer: Marker-Textdatei (Tools > Markers > rechte Maustaste > Import Markers)
+    // Pro Zeile, mit Tabs getrennt: Name, Timecode, Spur, Farbe, Kommentar, Dauer
+    // Media Composer erlaubt keine zwei Marker auf demselben Frame, daher werden sie zusammengefasst.
+    $clean = fn(string $s): string => trim(preg_replace('/[\t\r\n]+/', ' ', $s) ?? '');
+    $byFrame = [];
+    $replies = [];
+    foreach ($comments as $c) {
+        if ($c['parent_id']) {
+            $replies[(int)$c['parent_id']][] = $c;
+        }
+    }
+    foreach ($comments as $c) {
+        if ($c['parent_id']) {
+            continue;
+        }
+        $text = $clean($c['body']) . ($c['drawing'] ? ' [Zeichnung]' : '');
+        foreach ($replies[(int)$c['id']] ?? [] as $r) {
+            $text .= ' // ' . $clean($r['author']) . ': ' . $clean($r['body']);
+        }
+        $f = (int)$c['frame'];
+        $byFrame[$f]['authors'][] = $clean($c['author']);
+        $byFrame[$f]['texts'][] = (count($byFrame[$f]['texts'] ?? []) ? $clean($c['author']) . ': ' : '') . $text;
+        $byFrame[$f]['open'] = ($byFrame[$f]['open'] ?? false) || !$c['resolved'];
+    }
+    ksort($byFrame);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $fileBase . ' Avid Marker.txt"');
+    foreach ($byFrame as $f => $m) {
+        $authors = array_unique($m['authors']);
+        $texts = $m['texts'];
+        if (count($texts) > 1) {
+            $texts[0] = $authors[0] . ': ' . $texts[0];
+        }
+        echo implode("\t", [
+            mb_substr(implode(', ', $authors), 0, 60),
+            frames_to_tc($start + $f, $fps),
+            'V1',
+            $m['open'] ? 'red' : 'green',
+            implode(' | ', $texts),
+            '1',
+        ]) . "\t\n";
+    }
+    exit;
+}
+
 if (($_GET['format'] ?? '') === 'edl') {
     header('Content-Type: text/plain; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $fileBase . '.edl"');
