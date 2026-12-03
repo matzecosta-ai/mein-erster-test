@@ -16,7 +16,7 @@ function admin_header(string $title): void
 <header class="topbar">
     <a class="brand" href="index.php"><?= h(cfg('site_name')) ?> <span>Admin</span></a>
     <?php if (is_admin()): ?>
-    <nav><a href="index.php">Projekte</a>
+    <nav><a href="index.php">Projekte</a><a href="settings.php">Einstellungen</a>
         <form method="post" action="logout.php" class="inline"><?= csrf_field() ?><button class="link">Abmelden</button></form>
     </nav>
     <?php endif; ?>

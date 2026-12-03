@@ -55,7 +55,43 @@ function db(): PDO
     }
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+    // Datenbank bei Bedarf automatisch aktualisieren (nach einem Update des Portals)
+    require_once APP_ROOT . '/inc/schema.php';
+    try {
+        $ver = (int)$pdo->query("SELECT v FROM settings WHERE k = 'schema_version'")->fetchColumn();
+    } catch (PDOException $e) {
+        $ver = 0;
+    }
+    if ($ver < SCHEMA_VERSION) {
+        migrate_schema($pdo, cfg('db_driver') === 'mysql' ? 'mysql' : 'sqlite');
+    }
     return $pdo;
+}
+
+function &settings_cache(): array
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        foreach (q('SELECT k, v FROM settings')->fetchAll() as $r) {
+            $cache[$r['k']] = $r['v'];
+        }
+    }
+    return $cache;
+}
+
+function setting(string $key, string $default = ''): string
+{
+    return settings_cache()[$key] ?? $default;
+}
+
+function set_setting(string $key, string $value): void
+{
+    q('DELETE FROM settings WHERE k = ?', [$key]);
+    q('INSERT INTO settings (k, v) VALUES (?, ?)', [$key, $value]);
+    $cache = &settings_cache();
+    $cache[$key] = $value;
 }
 
 function q(string $sql, array $params = []): PDOStatement

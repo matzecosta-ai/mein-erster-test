@@ -20,6 +20,7 @@ Ein eigenes, schlankes Frame.io für dein Strato-Webhosting. Kunden öffnen eine
 - Geheimen Link kopieren oder neu erzeugen; Passwort setzen oder entfernen; Download erlauben oder sperren
 - Versionen hochladen, direkt im Browser in Stücken (umgeht Stratos Upload-Grenze) oder per FTP
 - Übersicht der offenen Kommentare pro Projekt und Version
+- **E-Mail bei neuen Kommentaren**: gesammelt statt einzeln, global und pro Projekt abschaltbar
 - Export pro Version als **CSV** (Excel), als **EDL mit Markern** für DaVinci Resolve oder als **Avid-Marker-Datei** für Media Composer
 
 ## Voraussetzungen
@@ -55,6 +56,19 @@ Ein eigenes, schlankes Frame.io für dein Strato-Webhosting. Kunden öffnen eine
      Wichtig: Die Sequenz braucht dieselbe Framerate und denselben Start-Timecode wie bei der Version eingetragen, sonst landen die Marker an der falschen Stelle oder gar nicht.
    - *DaVinci Resolve:* **„EDL (Resolve)“** exportieren, dann Media Pool > Timeline rechtsklicken > *Timelines > Import > Timeline Markers from EDL*
    - *Premiere Pro:* die CSV nutzen (z. B. mit einem Marker-Import-Skript oder -Plugin)
+
+## E-Mail bei neuen Kommentaren
+
+Im Admin unter **Einstellungen**:
+1. „Benachrichtigungen per E-Mail einschalten“ anhaken.
+2. **Empfänger** ist deine Adresse. Als **Absender** eine Adresse deiner Strato-Domain eintragen (z. B. `review@deinefirma.de`), sonst lehnt Strato den Versand ab oder die Mail landet im Spam.
+3. Wählen, **wann** geschickt wird: sofort oder gesammelt nach 5, 15 oder 30 Minuten Ruhe. Bei „5 Minuten“ kommt eine Mail mit allen Kommentaren, sobald der Kunde 5 Minuten lang nichts Neues geschrieben hat (spätestens 30 Minuten nach dem ersten).
+4. Mit „Test-Mail schicken“ prüfen, ob alles ankommt. Bitte auch im Spam-Ordner nachsehen.
+
+- **Abwählen:** global über den Haken in den Einstellungen oder nur für einzelne Projekte unter *Projekt-Einstellungen > „E-Mail an mich bei neuen Kommentaren“*. Solche Projekte tragen in der Liste das Zeichen „🔕 keine Mail“.
+- Jeder Kommentar in der Mail hat einen Link, der direkt an die Stelle im Film springt. Wenn du im Admin angemeldet bist, brauchst du dabei kein Passwort.
+- Deine eigenen Kommentare und Antworten als Admin lösen keine Mail aus.
+- Einen Cronjob braucht es nicht. Fällige Mails gehen beim nächsten Seitenaufruf raus, und solange der Kunde den Player offen hat, fragt dieser alle 20 Sekunden nach. Schließt der Kunde den Browser direkt nach dem letzten Kommentar und ruft danach niemand eine Seite auf, kommt die Mail erst beim nächsten Aufruf (spätestens, wenn du den Admin öffnest). Wer das vermeiden will, stellt „sofort“ ein.
 
 ## Große Dateien
 

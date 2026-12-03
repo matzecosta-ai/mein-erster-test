@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/admin_layout.php';
+require __DIR__ . '/../inc/notify.php';
 
 $error = null;
 
@@ -37,6 +38,8 @@ if (!is_admin()) {
     admin_footer();
     exit;
 }
+
+schedule_notifications();
 
 // --- Aktionen ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -85,7 +88,8 @@ if ($m = flash()): ?><p class="ok"><?= h($m) ?></p><?php endif; ?>
         <?php foreach ($projects as $p): ?>
             <tr>
                 <td><a href="project.php?id=<?= (int)$p['id'] ?>"><strong><?= h($p['name']) ?></strong></a>
-                    <?php if ($p['password_hash']): ?><span class="tag">🔒 Passwort</span><?php endif; ?></td>
+                    <?php if ($p['password_hash']): ?><span class="tag">🔒 Passwort</span><?php endif; ?>
+                    <?php if (!$p['notify']): ?><span class="tag" title="Keine E-Mail bei neuen Kommentaren">🔕 keine Mail</span><?php endif; ?></td>
                 <td><?= h($p['client']) ?></td>
                 <td><?= (int)$p['version_count'] ?></td>
                 <td><?php if ($p['open_count']): ?><span class="badge"><?= (int)$p['open_count'] ?></span><?php else: ?>–<?php endif; ?></td>

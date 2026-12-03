@@ -2,7 +2,9 @@
 declare(strict_types=1);
 require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/admin_layout.php';
+require __DIR__ . '/../inc/notify.php';
 require_admin();
+schedule_notifications();
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $project = q('SELECT * FROM projects WHERE id = ?', [$id])->fetch();
@@ -48,10 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch ($action) {
             case 'settings':
-                q('UPDATE projects SET name = ?, client = ?, allow_download = ? WHERE id = ?', [
+                q('UPDATE projects SET name = ?, client = ?, allow_download = ?, notify = ? WHERE id = ?', [
                     mb_substr(trim((string)$_POST['name']) ?: $project['name'], 0, 200),
                     mb_substr(trim((string)($_POST['client'] ?? '')), 0, 200),
                     !empty($_POST['allow_download']) ? 1 : 0,
+                    !empty($_POST['notify']) ? 1 : 0,
                     $id,
                 ]);
                 if (!empty($_POST['remove_password'])) {
@@ -292,6 +295,8 @@ if ($m = flash()): ?><p class="<?= str_starts_with($m, 'Fehler') ? 'bad' : 'ok' 
         <label><?= $project['password_hash'] ? 'Neues Passwort setzen' : 'Passwort setzen (optional)' ?><input name="password" autocomplete="off" placeholder="leer lassen = unverändert"></label>
         <?php if ($project['password_hash']): ?><label class="check"><input type="checkbox" name="remove_password" value="1"> Passwort entfernen</label><?php endif; ?>
         <label class="check"><input type="checkbox" name="allow_download" value="1" <?= $project['allow_download'] ? 'checked' : '' ?>> Kunde darf Dateien herunterladen</label>
+        <label class="check"><input type="checkbox" name="notify" value="1" <?= $project['notify'] ? 'checked' : '' ?>> E-Mail an mich bei neuen Kommentaren
+            <?php if (!notify_enabled()): ?><span class="muted small">(global noch aus – <a href="settings.php">Einstellungen</a>)</span><?php endif; ?></label>
         <button class="btn">Speichern</button>
     </form>
     <hr>

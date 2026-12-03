@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/access.php';
+require __DIR__ . '/inc/notify.php';
 
 header('X-Robots-Tag: noindex, nofollow');
 
@@ -49,6 +50,7 @@ if (!project_unlocked($project)) {
     exit;
 }
 
+schedule_notifications();
 $versions = project_versions((int)$project['id']);
 $current = null;
 $want = (int)($_GET['v'] ?? 0);

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/access.php';
+require __DIR__ . '/inc/notify.php';
 
 $project = project_by_token((string)($_GET['t'] ?? $_POST['t'] ?? ''));
 if (!$project) {
@@ -60,6 +61,8 @@ function clean_drawing($raw): ?string
 }
 
 $action = (string)($_GET['action'] ?? $_POST['action'] ?? '');
+// fällige Sammel-Mails nach der Antwort verschicken (der Player fragt alle 20 s nach)
+schedule_notifications();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'comments') {
     $v = version_of_project($project, (int)($_GET['version'] ?? 0));

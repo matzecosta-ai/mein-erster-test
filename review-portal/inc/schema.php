@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const SCHEMA_VERSION = 2;
+
 function create_schema(PDO $pdo, string $driver): void
 {
     $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
@@ -48,4 +50,36 @@ function create_schema(PDO $pdo, string $driver): void
         created_at VARCHAR(19) NOT NULL,
         FOREIGN KEY (version_id) REFERENCES versions(id) ON DELETE CASCADE
     )$suffix");
+
+    migrate_schema($pdo, $driver);
+}
+
+/** Bringt eine bestehende Datenbank auf den aktuellen Stand (wird automatisch ausgeführt). */
+function migrate_schema(PDO $pdo, string $driver): void
+{
+    $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
+        k VARCHAR(50) NOT NULL PRIMARY KEY,
+        v VARCHAR(1000) NOT NULL DEFAULT ''
+    )" . ($driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+
+    $hasColumn = function (string $table, string $col) use ($pdo): bool {
+        try {
+            $pdo->query("SELECT $col FROM $table LIMIT 1");
+            return true;
+        } catch (PDOException $e) {
+            return false;
+        }
+    };
+    if (!$hasColumn('projects', 'notify')) {
+        $pdo->exec('ALTER TABLE projects ADD COLUMN notify INT NOT NULL DEFAULT 1');
+    }
+    if (!$hasColumn('comments', 'notified')) {
+        $pdo->exec('ALTER TABLE comments ADD COLUMN notified INT NOT NULL DEFAULT 0');
+        // vorhandene Kommentare nicht nachträglich per Mail verschicken
+        $pdo->exec('UPDATE comments SET notified = 1');
+    }
+    $st = $pdo->prepare($driver === 'mysql'
+        ? 'REPLACE INTO settings (k, v) VALUES (?, ?)'
+        : 'INSERT OR REPLACE INTO settings (k, v) VALUES (?, ?)');
+    $st->execute(['schema_version', (string)SCHEMA_VERSION]);
 }
