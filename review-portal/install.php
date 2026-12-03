@@ -12,7 +12,7 @@ $checks = [
     'PHP 8.0 oder neuer' => version_compare(PHP_VERSION, '8.0.0', '>='),
     'PDO SQLite verfügbar' => in_array('sqlite', PDO::getAvailableDrivers(), true),
     'mbstring verfügbar' => function_exists('mb_substr'),
-    'PDO MySQL verfügbar' => in_array('mysql', PDO::getAvailableDrivers(), true),
+    'PDO MySQL verfügbar (nur nötig, wenn du MySQL statt SQLite wählst)' => in_array('mysql', PDO::getAvailableDrivers(), true) ?: null,
     'Ordner "data" beschreibbar' => is_writable(__DIR__ . '/data'),
     'Ordner "media" beschreibbar' => is_writable(__DIR__ . '/media'),
     'Programmordner beschreibbar (für config.php)' => is_writable(__DIR__) || is_file($configFile),
@@ -82,7 +82,7 @@ if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php else: ?>
     <table class="checks">
         <?php foreach ($checks as $label => $ok): ?>
-            <tr><td><?= h($label) ?></td><td class="<?= $ok ? 'ok' : 'bad' ?>"><?= $ok ? '✔' : '✘' ?></td></tr>
+            <tr><td><?= h($label) ?></td><td class="<?= $ok ? 'ok' : ($ok === null ? 'muted' : 'bad') ?>"><?= $ok ? '✔' : ($ok === null ? '–' : '✘') ?></td></tr>
         <?php endforeach; ?>
     </table>
     <?php foreach ($errors as $e): ?><p class="bad"><?= h($e) ?></p><?php endforeach; ?>
