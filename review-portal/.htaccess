@@ -2,7 +2,7 @@
 Options -Indexes
 DirectoryIndex index.php
 
-<FilesMatch "^(config\.php|config\.sample\.php|README\.md|\.git.*)$">
+<FilesMatch "^(config\.php|config\.sample\.php|README\.md|dev-router\.php|start-.*|\.git.*)$">
     Require all denied
 </FilesMatch>
 

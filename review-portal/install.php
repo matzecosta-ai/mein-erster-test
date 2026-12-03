@@ -11,6 +11,7 @@ $done = false;
 $checks = [
     'PHP 8.0 oder neuer' => version_compare(PHP_VERSION, '8.0.0', '>='),
     'PDO SQLite verfügbar' => in_array('sqlite', PDO::getAvailableDrivers(), true),
+    'mbstring verfügbar' => function_exists('mb_substr'),
     'PDO MySQL verfügbar' => in_array('mysql', PDO::getAvailableDrivers(), true),
     'Ordner "data" beschreibbar' => is_writable(__DIR__ . '/data'),
     'Ordner "media" beschreibbar' => is_writable(__DIR__ . '/media'),

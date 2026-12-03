@@ -31,6 +31,28 @@ Ein eigenes, schlankes Frame.io für dein Strato-Webhosting. Kunden öffnen eine
 - Ein FTP-Programm, z. B. [FileZilla](https://filezilla-project.org); die Zugangsdaten stehen im Kundenlogin unter *SFTP/SSH*
 - Genug Webspace für die Videos
 
+## Auf dem eigenen Rechner testen
+
+So kannst du alles ausprobieren, bevor es auf den Webspace geht. Nötig ist nur PHP 8.
+
+**Mac**
+1. Einmalig PHP installieren: [Homebrew](https://brew.sh) einrichten, dann im Terminal `brew install php` eingeben.
+2. Im Ordner des Portals **`start-mac.command`** doppelklicken. Meldet macOS „nicht verifizierter Entwickler“: Rechtsklick > *Öffnen* > *Öffnen*.
+   Alternativ im Terminal: `cd` in den Ordner, dann `php -S localhost:8000 dev-router.php`
+3. Der Browser öffnet `http://localhost:8000/install.php`. Dort einrichten wie unten beschrieben.
+
+**Windows**
+1. Einmalig PHP holen: auf [windows.php.net/download](https://windows.php.net/download/) das Zip „VS16/VS17 x64 **Thread Safe**“ der aktuellen PHP-8-Version laden und nach **`C:\php`** entpacken (so, dass `C:\php\php.exe` existiert).
+2. Im Ordner des Portals **`start-windows.bat`** doppelklicken. Fragt die Windows-Firewall nach, „Zulassen“ wählen.
+3. Der Browser öffnet `http://localhost:8000/install.php`.
+
+**Hinweise zum lokalen Test**
+- Das Fenster mit dem Server offen lassen; Schließen beendet das Portal.
+- Kunden-Links funktionieren nur auf deinem Rechner (`localhost`). Zum Ausprobieren der Kundensicht den Link einfach in einem privaten Browserfenster öffnen.
+- E-Mails werden lokal in der Regel nicht verschickt. Das geht erst auf dem Webspace.
+- Lokale Projekte und Videos werden beim Hochladen auf Strato **nicht** mitgenommen, solange du die Ordner `data` und `media` sowie `config.php` nicht mit hochlädst. Für einen sauberen Start auf dem Server lädst du das frische Paket hoch.
+- `dev-router.php` und die Start-Dateien sind nur für den lokalen Test. Auf dem Server stören sie nicht und sind dort gesperrt.
+
 ## Installation bei Strato
 
 1. **Hochladen:** Lade den kompletten Ordner `review-portal` per (S)FTP in deinen Webspace, z. B. nach `/review`.
