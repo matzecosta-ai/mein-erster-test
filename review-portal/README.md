@@ -1,0 +1,105 @@
+# Review-Portal (Filme freigeben und kommentieren)
+
+Ein eigenes, schlankes Frame.io für dein Strato-Webhosting. Kunden öffnen einen geheimen Link (optional mit Passwort), schauen den Film an, spulen frame-genau und kommentieren direkt an der Stelle im Film. Auf Wunsch zeichnen sie dabei auch ins Bild.
+
+## Funktionen
+
+**Für deine Kunden**
+- Player mit Timecode (HH:MM:SS:FF), Framerate und Start-Timecode wie im Schnitt
+- Spulen: 1 Frame und 10 Frames vor/zurück, 1 Sekunde (J/L), Anfang/Ende, Timeline zum Ziehen
+- Geschwindigkeit 0,25× bis 2×, Schleife, Lautstärke, Vollbild
+- Kommentare an einem bestimmten Frame, als Marker auf der Timeline (orange = offen, grün = erledigt)
+- Zeichnen im Bild: Freihand, Pfeil und Rechteck in 5 Farben
+- Antworten auf Kommentare, „erledigt“ abhaken, eigene Kommentare bearbeiten oder löschen
+- Versionen (v1, v2, …) per Auswahlliste, jede mit eigenen Kommentaren; beim Wechseln bleibt die Position erhalten
+- Download-Knopf (die Abspieldatei, eine Master-Datei oder ein HiDrive-Freigabelink)
+- Funktioniert auch auf Handy und Tablet; Tastenkürzel mit `?`
+
+**Für dich (Admin)**
+- Projekte anlegen, archivieren und löschen
+- Geheimen Link kopieren oder neu erzeugen; Passwort setzen oder entfernen; Download erlauben oder sperren
+- Versionen hochladen, direkt im Browser in Stücken (umgeht Stratos Upload-Grenze) oder per FTP
+- Übersicht der offenen Kommentare pro Projekt und Version
+- Export pro Version als **CSV** (Excel) oder als **EDL mit Markern** zum Import in Premiere, DaVinci Resolve oder Avid
+
+## Voraussetzungen
+
+- Strato-Webhosting mit **PHP 8.0 oder neuer** (im Strato-Kundenlogin unter *Einstellungen > PHP-Version* einstellen)
+- **SQLite** (bei Strato normalerweise aktiv) oder eine Strato-**MySQL**-Datenbank
+- **SSL** für die Domain (bei Strato inklusive, im Kundenlogin aktivieren)
+- Ein FTP-Programm, z. B. [FileZilla](https://filezilla-project.org); die Zugangsdaten stehen im Kundenlogin unter *SFTP/SSH*
+- Genug Webspace für die Videos
+
+## Installation bei Strato
+
+1. **Hochladen:** Lade den kompletten Ordner `review-portal` per (S)FTP in deinen Webspace, z. B. nach `/review`.
+2. Optional eine **Subdomain** anlegen (z. B. `review.deinefirma.de`) und im Kundenlogin auf den Ordner `/review` zeigen lassen.
+3. Im Browser `https://review.deinefirma.de/install.php` aufrufen (bzw. `https://deinefirma.de/review/install.php`).
+4. Die Prüfliste muss grün sein, bis auf „PDO MySQL“, wenn du SQLite nimmst. Wenn „beschreibbar“ rot ist: im FTP-Programm für die Ordner `data`, `media`, `media/incoming` und den Programmordner die Rechte auf **755** setzen (notfalls 775).
+5. Admin-Passwort vergeben, **SQLite** wählen (einfachste Variante) und auf „Einrichten“ klicken.
+6. Danach landest du im Admin-Bereich unter `/admin/`.
+
+> Die Datei `config.php` wird automatisch erzeugt. Zum kompletten Neu-Einrichten `config.php` per FTP löschen.
+> Admin-Passwort vergessen? `config.php` herunterladen, die Zeile `admin_password_hash` leeren, wieder hochladen und `install.php` erneut aufrufen. Projekte bleiben erhalten.
+
+## Arbeitsablauf
+
+1. Im Admin **neues Projekt** anlegen (Name, Kunde, optional Passwort).
+2. **Version hochladen:** Abspieldatei auswählen, Framerate und Start-Timecode einstellen und festlegen, was der Kunde herunterladen darf.
+3. **Link kopieren** und an den Kunden schicken, bei Passwort das Passwort am besten auf einem anderen Weg.
+4. Kommentare erscheinen beim Kunden und bei dir. Offene Kommentare zählt die Projektliste.
+5. Für Änderungen eine **neue Version** hochladen. Der Kunde sieht automatisch die neueste und kann über die Auswahlliste ältere Versionen samt Kommentaren aufrufen.
+6. Kommentare als **EDL** exportieren und als Marker in den Schnitt importieren:
+   - *DaVinci Resolve:* Media Pool > Timeline rechtsklicken > *Timelines > Import > Timeline Markers from EDL*
+   - *Premiere Pro:* über *Datei > Importieren* (EDL) oder mit einem Marker-Import-Skript; alternativ die CSV nutzen
+
+## Große Dateien
+
+- **Im Browser:** Uploads laufen in Stücken. Dauer und Fortschritt werden angezeigt, Abbrüche werden automatisch wiederholt. Das Fenster bis zum Ende offen lassen.
+- **Per FTP (für sehr große Master):** Datei in den Ordner `media/incoming` laden. Sie erscheint dann im Admin in der Auswahlliste.
+- **Über HiDrive:** Master-Datei auf HiDrive lassen, dort einen Freigabelink erstellen und den Link bei der Version als „Externer Link“ eintragen.
+
+## Export-Einstellungen für die Abspieldatei
+
+Damit der Film in jedem Browser läuft und die Frame-Schritte exakt sind:
+
+| Einstellung | Wert |
+|---|---|
+| Format | MP4 (H.264), Audio AAC |
+| Auflösung | 1920×1080 (oder 1280×720 für schnelle Leitungen) |
+| Bitrate | 8–12 Mbit/s für 1080p |
+| Keyframe-Abstand | 1 Sekunde (z. B. 25 bei 25 fps) – für schnelles, genaues Springen |
+| Framerate | gleich wie im Projekt, konstant (CFR) |
+| Fast Start / „Für Web optimieren“ | **an** (sonst startet das Video erst nach komplettem Laden) |
+
+- *Premiere / Media Encoder:* Preset „H.264 – Match Source – High bitrate“, unter Video > Erweitert „Keyframe-Abstand“ setzen.
+- *DaVinci Resolve:* Deliver > MP4, H.264, Keyframes „Every 25 frames“.
+- *ffmpeg:* `ffmpeg -i master.mov -c:v libx264 -crf 20 -pix_fmt yuv420p -g 25 -c:a aac -b:a 192k -movflags +faststart review.mp4`
+
+ProRes, DNxHD oder MXF können Browser nicht abspielen. Solche Dateien eignen sich aber gut als Download-Datei.
+
+## Sicherheit
+
+- Jeder Projektlink enthält einen zufälligen 32-stelligen Schlüssel. Ohne den Link findet niemand das Projekt.
+- Mit Passwort sehen Unbefugte auch mit Link nichts. Die Videodateien haben zusätzlich zufällige, nicht erratbare Namen.
+- „Neuen geheimen Link erzeugen“ macht den alten Link sofort ungültig.
+- Die Ordner `data`, `inc` und `media/incoming` sind per `.htaccess` gesperrt, und im Ordner `media` werden keine Skripte ausgeführt.
+- Hinweis: Wer eine Videodatei-Adresse einmal hat (z. B. weil der Kunde sie weitergibt), kann diese eine Datei auch ohne Passwort laden. Das ist bei Frame.io-Freigabelinks genauso.
+
+## Datensicherung
+
+Sichere regelmäßig per FTP den Ordner `data` (Kommentare und Projekte) und die Datei `config.php`. Die Videos liegen in `media`.
+
+## Ordnerübersicht
+
+```
+review-portal/
+├── install.php        Einrichtung
+├── review.php         Seite für Kunden (Player)
+├── api.php            Kommentare speichern und laden
+├── admin/             Admin-Bereich (Projekte, Versionen, Upload, Export)
+├── assets/            Gestaltung und Player-Logik
+├── inc/               interne Programmteile (gesperrt)
+├── data/              Datenbank (gesperrt)
+└── media/             Videos (incoming = FTP-Eingang, gesperrt)
+```

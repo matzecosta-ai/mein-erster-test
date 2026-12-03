@@ -1,0 +1,7 @@
+config.php
+data/*.sqlite*
+media/*
+!media/.htaccess
+!media/incoming/
+media/incoming/*
+!media/incoming/.htaccess

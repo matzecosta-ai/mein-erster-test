@@ -1,0 +1,12 @@
+# Review-Portal – Schutzregeln für Apache (Strato)
+Options -Indexes
+DirectoryIndex index.php
+
+<FilesMatch "^(config\.php|config\.sample\.php|README\.md|\.git.*)$">
+    Require all denied
+</FilesMatch>
+
+# Videos korrekt ausliefern
+AddType video/mp4 .mp4 .m4v
+AddType video/quicktime .mov
+AddType video/webm .webm
