@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Parole-Quest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Parole-Quest</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Startseite -->
+<section id="v-home" class="view">
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="app-name">Parole-Quest</div>
+        <div class="sub">Mündliches Abitur Französisch · Berlin</div>
+      </div>
+      <button class="streak" id="streak-btn" aria-label="Lerntage am Stück">🔥 <span id="streak-days">0</span></button>
+    </div>
+    <div class="player">
+      <div class="avatar" id="avatar">🥐</div>
+      <div class="player-info">
+        <div class="player-title"><span id="lvl-title"></span> · Level <span id="lvl">1</span></div>
+        <div class="xpbar"><div id="xpfill"></div></div>
+        <div class="xptext" id="xptext"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="abi">
+    <div class="abi-row"><b>🎓 Abi-Fortschritt</b><b id="abi-pct">0 %</b></div>
+    <div class="abi-bar"><div id="abi-fill"></div></div>
+    <small id="abi-text"></small>
+  </div>
+
+  <button class="sim-btn" id="btn-sim">
+    <span class="mode-ico">🎤</span>
+    <span class="mode-txt"><b>Prüfungs-Simulation</b><small id="sim-status">Wie im echten Abi: 20 Min. Vorbereitung, 2 Prüfungsteile, Bewertung</small></span>
+  </button>
+
+  <div class="modes">
+    <button class="mode duel" id="btn-duel">
+      <span class="mode-ico">💬</span>
+      <span class="mode-txt"><b>Dialog-Duell</b><small>Die Prüferin fragt – welche Antwort punktet?</small></span>
+    </button>
+    <button class="mode speak" id="btn-speak">
+      <span class="mode-ico">🗣️</span>
+      <span class="mode-txt"><b>Sprech-Training</b><small>Antworten laut einsprechen, Feedback bekommen</small></span>
+    </button>
+    <button class="mode daily" id="btn-daily">
+      <span class="mode-ico">🏆</span>
+      <span class="mode-txt"><b>Tages-Challenge</b><small id="daily-status">8 Fragen · +50 XP Bonus</small></span>
+    </button>
+    <button class="mode blitz" id="btn-blitz">
+      <span class="mode-ico">⚡</span>
+      <span class="mode-txt"><b>Blitzrunde</b><small id="blitz-status">90 Sekunden</small></span>
+    </button>
+  </div>
+
+  <h2 class="sec">Die vier Kurshalbjahre</h2>
+  <div id="themes"></div>
+
+  <h2 class="sec">Werkzeugkasten</h2>
+  <div class="tools">
+    <button class="tool" id="btn-phrasen"><span>🧰</span><b>Redemittel</b><small>Sätze für jede Situation</small></button>
+    <button class="tool" id="btn-fehler"><span>🕵️</span><b>Fehler-Jagd</b><small>Typische Fallen</small></button>
+    <button class="tool" id="btn-methode"><span>🔤</span><b>Methoden-Wörter</b><small>résumer, analyser …</small></button>
+    <button class="tool" id="btn-info"><span>ℹ️</span><b>So läuft's</b><small>Ablauf & Bewertung</small></button>
+  </div>
+
+  <button class="badges-btn" id="btn-badges">🎖️ Erfolge <span id="badge-count">0/0</span></button>
+  <p class="foot" id="foot"></p>
+</section>
+
+<!-- Kurshalbjahr -->
+<section id="v-theme" class="view" hidden>
+  <div class="topbar"><button class="icon-btn" data-back aria-label="Zurück">‹</button><h1 id="th-title"></h1></div>
+  <div id="th-body"></div>
+</section>
+
+<!-- Material (Text / Grafik / Zitat) -->
+<section id="v-mat" class="view" hidden>
+  <div class="topbar"><button class="icon-btn" data-back aria-label="Zurück">‹</button><h1 id="mat-title"></h1></div>
+  <div id="mat-body"></div>
+</section>
+
+<!-- Quiz (Multiple Choice) -->
+<section id="v-quiz" class="view" hidden>
+  <div class="topbar">
+    <button class="icon-btn" data-back aria-label="Beenden">✕</button>
+    <div class="task-mode" id="q-mode"></div>
+    <div class="task-meta" id="q-meta"></div>
+  </div>
+  <div class="dots" id="q-dots"></div>
+  <article class="card" id="q-card"></article>
+  <div class="dock"><button class="act primary wide" id="q-next" hidden>Weiter ›</button></div>
+</section>
+
+<!-- Sprech-Training -->
+<section id="v-speak" class="view" hidden>
+  <div class="topbar">
+    <button class="icon-btn" data-back aria-label="Beenden">✕</button>
+    <div class="task-mode" id="s-mode"></div>
+    <div class="task-meta" id="s-meta"></div>
+  </div>
+  <div id="s-body"></div>
+</section>
+
+<!-- Prüfungs-Simulation -->
+<section id="v-sim" class="view" hidden>
+  <div class="topbar">
+    <button class="icon-btn" data-back aria-label="Beenden">✕</button>
+    <div class="task-mode" id="sim-mode">Prüfungs-Simulation</div>
+    <div class="task-meta" id="sim-meta"></div>
+  </div>
+  <div id="sim-body"></div>
+</section>
+
+<!-- Info-/Listen-Seite -->
+<section id="v-page" class="view" hidden>
+  <div class="topbar"><button class="icon-btn" data-back aria-label="Zurück">‹</button><h1 id="pg-title"></h1></div>
+  <div id="pg-body"></div>
+</section>
+
+<!-- Ergebnis -->
+<section id="v-result" class="view" hidden>
+  <div class="result">
+    <div class="result-ico" id="res-ico">🏆</div>
+    <h1 id="res-title"></h1>
+    <p id="res-text"></p>
+    <div class="res-stats" id="res-stats"></div>
+    <div id="res-extra"></div>
+    <button class="big-btn" id="res-again">Nochmal!</button>
+    <button class="ghost-btn" data-home>Zur Startseite</button>
+  </div>
+</section>
+
+<!-- Erfolge -->
+<section id="v-badges" class="view" hidden>
+  <div class="topbar"><button class="icon-btn" data-back aria-label="Zurück">‹</button><h1>Erfolge</h1></div>
+  <div class="stats" id="stats"></div>
+  <h2 class="sec">Einstellungen</h2>
+  <div class="card settings" id="settings"></div>
+  <h2 class="sec">Abzeichen</h2>
+  <div class="badge-grid" id="badge-grid"></div>
+  <div id="reset-box"></div>
+</section>
+
+<div id="toasts"></div>
+<div id="fx"></div>
+
+<script src="inhalte/themen.js"></script>
+<script src="inhalte/texte.js"></script>
+<script src="inhalte/zitate.js"></script>
+<script src="inhalte/dialoge.js"></script>
+<script src="sprache.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

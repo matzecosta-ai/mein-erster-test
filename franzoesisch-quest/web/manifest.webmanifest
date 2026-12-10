@@ -1,0 +1,16 @@
+{
+  "name": "Parole-Quest – Mündliches Abi Französisch",
+  "short_name": "Parole-Quest",
+  "description": "Spielerisch auf die mündliche Abiturprüfung Französisch (Berlin) vorbereiten – mit Prüfungs-Simulation, Dialog-Duell und Sprech-Training.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f4fb",
+  "theme_color": "#1e3a8a",
+  "lang": "de",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
