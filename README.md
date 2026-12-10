@@ -6,7 +6,7 @@
 - [Kurven-Quest](analysis-quest/): Analysis
 - [Zufalls-Quest](stochastik-quest/): Stochastik
 
-**Neu: [Parole-Quest](franzoesisch-quest/)** für die mündliche Abiturprüfung Französisch (Berlin): Prüfungs-Simulation mit Sprachausgabe, Dialog-Duell, Sprech-Training mit Spracherkennung, Texte, Zitate, Redemittel und Vokabeln zu allen vier Kurshalbjahren.
+**Neu: [Parole-Quest](franzoesisch-quest/)** für die mündliche Abiturprüfung Französisch (Berlin): Prüfungs-Simulation mit Sprachausgabe, Dialog-Duell, Sprech-Training mit Spracherkennung und Grammatik-Check, Texte, Zitate, Redemittel und Vokabeln zu allen vier Kurshalbjahren.
 
 Zu jedem Aufgabentyp gibt es Erklärvideos auf YouTube (MathemaTrick und Mathe by Daniel Jung), Übersicht: [ERKLAERVIDEOS.md](ERKLAERVIDEOS.md).
 

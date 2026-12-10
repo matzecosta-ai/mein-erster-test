@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Für den Online-Grammatikcheck (LanguageTool) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Ab Android 11 nötig, damit die App die Sprachausgabe und die Spracheingabe des Systems findet -->
     <queries>
         <intent>

@@ -18,6 +18,10 @@ const server = http.createServer((req, res) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // LanguageTool wird simuliert, damit der Test ohne Netz und immer gleich läuft
+  let ltCalls = 0;
+  await page.route('https://api.languagetool.org/**', route => { ltCalls++; const txt = new URLSearchParams(route.request().postData() || '').get('text') || ''; const at = Math.max(0, txt.lastIndexOf(' ') + 1); route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+    body: JSON.stringify({ matches: [{ offset: at, length: txt.length - at, message: 'Test-Meldung', replacements: [{ value: 'politique' }], rule: { id: 'TEST_RULE', category: { id: 'GRAMMAR' }, issueType: 'grammar' } }] }) }); });
   const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png'), fullPage: false }); };
   const click = s => page.click(s);
   const visible = async v => page.waitForSelector(`#v-${v}:not([hidden])`);
@@ -76,7 +80,7 @@ const server = http.createServer((req, res) => {
   await click('#btn-duel'); await visible('quiz'); await shot('04-duel'); await click('#q-card .choice'); await shot('05-duel-answer'); await back();
   await click('#btn-duel'); await playQuiz(); await back();
   await click('#btn-speak'); await visible('speak');
-  await page.fill('#sp-txt', "D'abord, je pense que oui, parce que c'est important. Par exemple, dans mon lycée… Cependant, il faut nuancer."); await click('#sp-eval'); await shot('06-speak-eval'); await click('#sp-next');
+  await page.fill('#sp-txt', "D'abord, je pense que oui, parce que c'est important. Par exemple, dans mon lycée… Cependant, il faut nuancer."); await click('#sp-eval'); await page.waitForSelector('#sp-gram .gok, #sp-gram .glist'); await shot('06-speak-eval'); await click('#sp-next');
   await back(); await visible('home');
   await click('#btn-daily'); await playQuiz(); await back();
   await click('#btn-blitz'); await visible('quiz'); await click('#q-card .choice');
@@ -86,6 +90,13 @@ const server = http.createServer((req, res) => {
   await click('#btn-fehler'); await playQuiz(); await back();
   await click('#btn-methode'); await visible('page'); await back();
   await click('#btn-info'); await visible('page'); await shot('07-info'); await back();
+  // Satz-Check: eigene Regel + (simulierte) LanguageTool-Meldung
+  await click('#btn-check'); await visible('page');
+  await page.fill('#ck-txt', "Si j'aurais le temps, je m'intéresse pour la politique.");
+  await click('#ck-go'); await page.waitForSelector('#ck-g .glist');
+  const ck = await page.textContent('#ck-g');
+  if (!/imparfait/i.test(ck) || !/intéresser à|s'intéresser/i.test(ck) || !ck.includes('Test-Meldung')) errors.push('Satz-Check zeigt nicht die erwarteten Meldungen: ' + ck.slice(0, 300));
+  await shot('07b-check'); await back();
 
   // Prüfungs-Simulation komplett
   await click('#btn-sim'); await visible('sim'); await shot('08-sim-setup');
@@ -112,6 +123,7 @@ const server = http.createServer((req, res) => {
 
   const st = await page.evaluate(() => window.__app.S());
   console.log(`XP nach Reset: ${st.xp} (erwartet 0)`);
+  if (!ltCalls) errors.push('LanguageTool wurde nie aufgerufen');
   await browser.close(); server.close();
   if (errors.length) { console.log('❌ JavaScript-Fehler:\n' + errors.join('\n')); process.exit(1); }
   console.log('✅ UI-Durchlauf ohne Fehler');

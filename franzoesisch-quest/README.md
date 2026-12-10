@@ -20,6 +20,8 @@ Kurshalbjahre laut Prüfungsschwerpunkten 2027/2028: *Vivre pour une idée* · *
 - 🎤 **Prüfungs-Simulation** im echten Ablauf: Aufgaben ziehen (4. KHJ + Wahl-KHJ), Vorbereitungszeit mit Notizen und Wörterbuch, Vortrag, Prüfungsgespräch (die Prüferin stellt die Fragen per Sprachausgabe), am Ende Erwartungshorizont, Musterantworten und Selbsteinschätzung nach der offiziellen 60/40-Gewichtung mit Notenpunkten.
 - 💬 **Dialog-Duell**: Die Prüferin fragt, du wählst die beste von drei Antworten und erfährst, warum die anderen schlechter sind (zu kurz, Grammatikfehler, ohne Argument …).
 - 🗣️ **Sprech-Training**: 56 Gesprächsfragen. Antwort per Mikrofon einsprechen (oder tippen). Die App erkennt Kernideen und Konnektoren, zählt Wörter, vergibt Sterne und zeigt eine Musterantwort zum Anhören.
+- ✍️ **Sprachcheck (Grammatik)**: Gesprochene oder getippte Antworten werden auf Grammatikfehler geprüft, im Sprech-Training, beim Vortrag, in der Simulation und im Werkzeug **Satz-Check**. Zwei Stufen: 37 App-eigene Regeln für typische Fehler deutschsprachiger Lernender (Subjonctif nach *il faut que*, *si* + Conditionnel, *s'intéresser à*, *dont*, *beaucoup de* …) mit deutschen Erklärungen, die auch offline funktionieren, plus [LanguageTool](https://languagetool.org) online. Fehler, die man beim Sprechen nicht hört (Angleichung, Schreibweise), werden getrennt angezeigt und nicht gezählt. Fehlerfreie, ausführliche Antworten bringen Bonus-XP.
+  *Datenschutz:* Beim Online-Check wird der Text an die Server von LanguageTool geschickt. Das lässt sich unter 🎖️ Erfolge → Einstellungen ausschalten; dann prüfen nur die App-Regeln. Der Check findet nicht jeden Fehler, und die Spracherkennung kann selbst Fehler einbauen oder glätten.
 - 📰 **8 Texte und 4 Statistiken** im Prüfungsformat, mit Verständnis-Check, **Hörtext-Modus** (Text wird verdeckt und vorgelesen), Vortragsübung mit Stoppuhr und Erwartungshorizont.
 - 💭 **12 Zitate und Thesen** für Prüfungsteil 2 (z. B. Beauvoir, Camus, Maalouf, Kateb Yacine).
 - 🧰 Redemittel mit Sprachausgabe, 🕵️ Fehler-Jagd (Subjonctif, si-Sätze, Relativpronomen …), 🔤 Wortschatz zu allen Kurshalbjahren, 🏆 Tages-Challenge, ⚡ Blitzrunde.
@@ -34,7 +36,8 @@ Alle Texte sind für die App geschriebene Übungstexte. Zahlen in den Statistike
 
 ## Entwickeln
 
-- `web/`: die App (HTML/CSS/JS ohne Abhängigkeiten). `inhalte/` enthält alle Texte, Zitate, Fragen und Vokabeln, `sprache.js` die Sprachausgabe/-erkennung, `app.js` Oberfläche und Spielmechanik.
+- `web/`: die App (HTML/CSS/JS ohne Abhängigkeiten). `inhalte/` enthält alle Texte, Zitate, Fragen und Vokabeln, `sprache.js` die Sprachausgabe/-erkennung, `grammatik.js` den Sprachcheck (eigene Regeln + LanguageTool), `app.js` Oberfläche und Spielmechanik.
 - `test/inhalte.test.js`: prüft alle Inhalte (z. B. Texte ≤ 250 Wörter, genau eine richtige Antwort, jede Musterantwort trifft alle Kernideen der automatischen Auswertung): `node test/inhalte.test.js`
-- `test/ui.test.js`: klickt mit Playwright die ganze App durch (alle Themen, Materialien, Modi und eine komplette Simulation): `node test/ui.test.js`
+- `test/grammatik.test.js`: typische Fehlersätze müssen erkannt werden; alle korrekten Sätze der App (Musterantworten, Texte, Dialoge) dürfen keinen Fehlalarm auslösen: `node test/grammatik.test.js`
+- `test/ui.test.js`: klickt mit Playwright die ganze App durch (alle Themen, Materialien, Modi, Satz-Check und eine komplette Simulation; LanguageTool wird dabei simuliert): `node test/ui.test.js`
 - `android/`: WebView-Hülle mit Sprachbrücke (`AndroidSpeech`), packt `web/` als Assets ein: `cd android && ./gradlew assembleDebug`
