@@ -186,7 +186,8 @@ textarea.notes { min-height: 160px; font-size: .92rem; }
 .scorebox { display: flex; gap: 8px; margin: 10px 0; }
 .scorebox div { flex: 1; text-align: center; background: var(--bg); border-radius: 12px; padding: 8px 4px; }
 .scorebox b { display: block; font-size: 1.2rem; }
-.scorebox small { color: var(--muted); font-size: .72rem; }
+.scorebox div { min-width: 0; }
+.scorebox small { color: var(--muted); font-size: .68rem; letter-spacing: -.01em; }
 .model { margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--sol); border-left: 4px solid var(--sol-line); }
 .model .mt { font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .model p { margin: 6px 0 0; font-style: italic; }
@@ -269,3 +270,16 @@ details.box[open] summary { margin-bottom: 6px; }
 .xpfloat { position: absolute; font-weight: 900; font-size: 1.5rem; color: var(--ok); animation: float 1.2s ease-out forwards; text-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
 @keyframes float { from { opacity: 1; transform: translate(-50%, 0) scale(.8); } to { opacity: 0; transform: translate(-50%, -80px) scale(1.2); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Sprachcheck */
+.tool.wide { grid-column: 1 / -1; }
+.gcheck { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.gcheck h4 { margin: 0 0 6px; }
+.gcheck details summary { cursor: pointer; font-size: .88rem; margin: 6px 0; }
+.glist { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-direction: column; gap: 8px; }
+.glist li { padding: 8px 10px; border-radius: 10px; background: var(--card); border-left: 4px solid var(--bad); font-size: .9rem; }
+.glist li.gsoft { border-left-color: var(--muted); }
+.glist .gs { font-style: italic; margin-bottom: 3px; }
+.glist mark { background: var(--bad-soft); color: var(--bad); font-weight: 700; border-radius: 4px; padding: 0 2px; font-style: normal; }
+.gfix { color: var(--ok); font-weight: 700; }
+.gok { color: var(--ok); font-weight: 700; margin: 4px 0; }

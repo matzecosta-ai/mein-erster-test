@@ -24,8 +24,8 @@ const QUIZ_MATS = MATS.filter(m => m.qcm);
 
 // ---------- Spielstand ----------
 const KEY = 'parole-quest-v1';
-const fresh = () => ({ xp: 0, correct: 0, answered: 0, bestCombo: 0, speakN: 0, speak3: 0, sims: [], blitzHigh: 0, dailyDone: 0, duelPerfect: 0, listened: 0,
-  done: {}, byTheme: {}, streak: { days: 0, last: '' }, daily: null, badges: [], set: { rate: 0.95, auto: true, showQ: true } });
+const fresh = () => ({ xp: 0, correct: 0, answered: 0, bestCombo: 0, speakN: 0, speak3: 0, sims: [], blitzHigh: 0, dailyDone: 0, duelPerfect: 0, listened: 0, sansFaute: 0,
+  done: {}, byTheme: {}, streak: { days: 0, last: '' }, daily: null, badges: [], set: { rate: 0.95, auto: true, showQ: true, gram: true } });
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.set = Object.assign(fresh().set, o.set || {}); } } catch (e) { /* ohne Speicher weiter */ }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* egal */ } }
@@ -87,6 +87,7 @@ const BADGES = [
   ['daily1', '🏆', 'Champion du jour', 'Eine Tages-Challenge geschafft', s => s.dailyDone >= 1],
   ['streak3', '📅', 'Régulier·ère', '3 Tage am Stück geübt', s => s.streak.days >= 3],
   ['streak7', '🗓️', 'Une semaine !', '7 Tage am Stück geübt', s => s.streak.days >= 7],
+  ['clean', '✨', 'Sans faute', '3 ausführliche Antworten ohne hörbaren Grammatikfehler', s => (s.sansFaute || 0) >= 3],
   ['ear', '🎧', 'Bonne oreille', 'Einen Text als Hörtext gehört', s => s.listened >= 1],
   ['tour', '🧭', 'Tour de France', 'In jedem Kurshalbjahr einen Stern', s => I.THEMEN.every(t => stars(t.id) >= 1)],
   ['master', '🌟', 'Expert·e', 'Ein Kurshalbjahr mit 3 Sternen', s => I.THEMEN.some(t => stars(t.id) >= 3)],
@@ -173,6 +174,7 @@ $('#btn-blitz').onclick = () => go(startQuiz, blitzRound());
 $('#btn-phrasen').onclick = () => go(openPhrasen);
 $('#btn-fehler').onclick = () => go(startQuiz, { title: '🕵️ Fehler-Jagd', items: shuffle(I.FEHLER).slice(0, 10).map(fehlerItem) });
 $('#btn-methode').onclick = () => go(openVocab, 'methode');
+if ($('#btn-check')) $('#btn-check').onclick = () => go(openCheck);
 $('#btn-info').onclick = () => go(openInfo);
 $('#btn-badges').onclick = () => go(openBadges);
 $('#streak-btn').onclick = () => toast(`🔥 ${S.streak.days} Tag(e) am Stück geübt`);
@@ -271,6 +273,48 @@ function openMat(id) {
 }
 
 // ---------- Vortrag üben (Selbstcheck am Erwartungshorizont) ----------
+// ---------- Sprachcheck (Grammatik) ----------
+const GR = window.Grammatik || null;
+const gramOnline = () => S.set.gram !== false && navigator.onLine !== false;
+function gramBox(id) {
+  return GR ? `<div class="gcheck" id="${id}"><h4>✍️ Sprachcheck</h4><p class="muted gwait">Prüfe Grammatik …</p></div>` : '';
+}
+function gramSnippet(txt, f) {
+  const a = Math.max(0, f.offset - 28), b = Math.min(txt.length, f.offset + f.length + 28);
+  return (a > 0 ? '…' : '') + esc(txt.slice(a, f.offset)) + `<mark>${esc(txt.slice(f.offset, f.offset + f.length))}</mark>` + esc(txt.slice(f.offset + f.length, b)) + (b < txt.length ? '…' : '');
+}
+// Prüft txt und füllt die Box #id. Ergebnis (Promise): { hoerbar, stumm, stil, online } oder null
+async function runGram(id, txt) {
+  if (!GR || !txt.trim()) return null;
+  const r = await GR.pruefen(txt, gramOnline());
+  const box = document.getElementById(id);
+  const hoer = r.fehler.filter(f => f.hoerbar && !f.stil), stumm = r.fehler.filter(f => !f.hoerbar && !f.stil), stil = r.fehler.filter(f => f.stil);
+  const item = (f, cls) => `<li class="${cls}"><div class="gs">${gramSnippet(txt, f)}</div><div>${esc(f.msg)}${f.fix ? ` <span class="gfix">→ ${esc(f.fix)}</span>` : ''}${f.quelle === 'lt' ? ' <small class="muted">(LanguageTool)</small>' : ''}</div></li>`;
+  const quelle = r.online ? 'App-Regeln + LanguageTool' : r.problem ? 'nur App-Regeln – LanguageTool war nicht erreichbar' : S.set.gram === false ? 'nur App-Regeln (Online-Prüfung ist ausgeschaltet)' : 'nur App-Regeln (offline)';
+  if (box) box.innerHTML = `<h4>✍️ Sprachcheck</h4>
+    ${hoer.length ? `<ul class="glist">${hoer.map(f => item(f, 'gbad')).join('')}</ul>` : `<p class="gok">✅ Keine Grammatikfehler gefunden${txt.split(/\s+/).length >= 25 ? ' – très bien !' : '.'}</p>`}
+    ${stumm.length ? `<details><summary>✏️ ${stumm.length}× Schreibweise / Angleichung – in der mündlichen Prüfung oft nicht hörbar</summary><ul class="glist">${stumm.map(f => item(f, 'gsoft')).join('')}</ul></details>` : ''}
+    ${stil.length ? `<details><summary>💡 ${stil.length}× Stil-Tipp</summary><ul class="glist">${stil.map(f => item(f, 'gsoft')).join('')}</ul></details>` : ''}
+    <small class="muted">Geprüft mit: ${quelle}. Die Spracherkennung kann selbst Fehler einbauen oder korrigieren – Aussprache wird nicht bewertet. Kein Fund heißt nicht automatisch fehlerfrei.</small>`;
+  return { hoerbar: hoer.length, stumm: stumm.length, stil: stil.length, online: r.online };
+}
+function openCheck() {
+  $('#pg-title').textContent = '✍️ Satz-Check';
+  $('#pg-body').innerHTML = `<div class="card"><p class="desc" style="margin-top:0">Sprich oder tippe einen oder mehrere Sätze auf Französisch – die App prüft typische Grammatikfehler${GR ? '' : ' (nicht verfügbar)'}.</p>${micBlock('ck')}
+    <button class="big-btn" id="ck-go" style="margin-top:10px">Prüfen ✍️</button><div id="ck-res"></div></div>
+    <p class="muted" style="font-size:.82rem">${S.set.gram !== false ? 'Online-Prüfung an: Der Text wird an LanguageTool (languagetool.org) geschickt. Ausschalten kannst du das unter 🎖️ Erfolge → Einstellungen.' : 'Online-Prüfung aus: Es prüfen nur die App-eigenen Regeln.'}</p>`;
+  wireMic('ck');
+  $('#ck-go').onclick = async () => {
+    if (stopListen) { stopListen(); stopListen = null; }
+    const txt = $('#ck-txt').value.trim();
+    if (!txt) { toast('Erst etwas sprechen oder tippen 🙂'); return; }
+    $('#ck-res').innerHTML = gramBox('ck-g');
+    const r = await runGram('ck-g', txt);
+    if (r && !r.hoerbar && txt.split(/\s+/).length >= 8) addXP(2);
+  };
+  show('page');
+}
+
 function micBlock(prefix) {
   const can = SP.canListen();
   return `<div class="mic-row">${can ? `<button class="mic" id="${prefix}-mic" aria-label="Aufnahme">🎤</button>` : ''}
@@ -333,9 +377,10 @@ function openVortrag(id) {
     $('#s-body').innerHTML = `<div class="card"><h3>Selbstcheck: Was hast du angesprochen?</h3>
       <div class="scorebox"><div><b>${mmss(secs)}</b><small>Redezeit</small></div><div><b>${txt ? words(txt) : '–'}</b><small>Wörter</small></div><div><b>${txt ? conn.length : '–'}</b><small>Konnektoren</small></div></div>
       ${erw.map((e, i) => `${erw.length > 1 ? `<h4>Aufgabe ${i + 1}</h4>` : ''}<ul class="ideas">${e.map((x, j) => `<li><label><input type="checkbox" data-erw="${i}-${j}"> <span>${esc(x)}</span></label></li>`).join('')}</ul>`).join('')}
-      ${txt ? `<details class="box" style="box-shadow:none;background:var(--bg)"><summary>Dein Text</summary><p>${highlightConn(txt)}</p></details>` : ''}
+      ${txt ? `<details class="box" style="box-shadow:none;background:var(--bg)"><summary>Dein Text</summary><p>${highlightConn(txt)}</p></details>${gramBox('vt-gram')}` : ''}
       <small class="muted">${secs < 150 ? '💡 Tipp: Dein Vortrag war recht kurz. In der Prüfung solltest du etwa 4–5 Minuten sprechen.' : secs > 390 ? '💡 Tipp: Etwas zu lang – nach ca. 5 Minuten beginnt das Gespräch.' : '👍 Gute Länge!'}</small></div>
       <button class="big-btn" id="vt-save">Fertig</button>`;
+    if (txt) runGram('vt-gram', txt);
     $('#vt-save').onclick = () => {
       const k = document.querySelectorAll('[data-erw]:checked').length, r = k / all.length;
       const st = r >= 0.8 ? 3 : r >= 0.5 ? 2 : r > 0 ? 1 : 0;
@@ -542,21 +587,24 @@ function evalSpeak(q, txt) {
   const body = $('#s-body');
   body.innerHTML = `<div class="card">
     <div class="examiner"><div class="face">👩‍🏫</div><div class="bubble">${esc(q.q)}</div></div>
-    ${auto ? `<div class="scorebox"><div><b>${'⭐'.repeat(a.st) || '–'}</b><small>Bewertung</small></div><div><b>${a.w}</b><small>Wörter</small></div><div><b>${a.conn.length}</b><small>Konnektoren</small></div></div>
+    ${auto ? `<div class="scorebox"><div><b>${'⭐'.repeat(a.st) || '–'}</b><small>Bewertung</small></div><div><b>${a.w}</b><small>Wörter</small></div><div><b>${a.conn.length}</b><small>Konnektoren</small></div>${GR ? '<div><b id="sp-nerr">…</b><small>Fehler</small></div>' : ''}</div>
       <h4>Kernideen</h4><ul class="ideas">${q.idees.map((id, i) => `<li><span class="ic">${a.hits[i] ? '✅' : '⬜'}</span><span>${esc(id.t)}</span></li>`).join('')}</ul>
       <h4>Deine Antwort</h4><p style="margin:4px 0">${highlightConn(txt)}</p>
-      <small class="muted">${a.w < 25 ? '💡 Etwas ausführlicher! Im Prüfungsgespräch sollten Antworten mehrere Sätze lang sein. ' : ''}${a.conn.length < 2 ? '💡 Verbinde deine Gedanken mit Konnektoren (d\'abord, cependant, c\'est pourquoi …). ' : ''}Die App erkennt Schlüsselwörter – Grammatik und Aussprache bewertet sie nicht.</small>`
+      <small class="muted">${a.w < 25 ? '💡 Etwas ausführlicher! Im Prüfungsgespräch sollten Antworten mehrere Sätze lang sein. ' : ''}${a.conn.length < 2 ? '💡 Verbinde deine Gedanken mit Konnektoren (d\'abord, cependant, c\'est pourquoi …). ' : ''}Die Kernideen erkennt die App an Schlüsselwörtern.</small>${gramBox('sp-gram')}`
     : `<h4>Selbstcheck: Was hast du gesagt?</h4><ul class="ideas">${q.idees.map((id, i) => `<li><label><input type="checkbox" data-idea="${i}"> <span>${esc(id.t)}</span></label></li>`).join('')}</ul>`}
     <div class="model"><div class="mt"><span>💡 Musterantwort</span>${sayBtn(q.modele)}</div><p>${highlightConn(q.modele)}</p></div>
   </div>
   <button class="big-btn" id="sp-next">${SPK.i + 1 < SPK.questions.length ? 'Nächste Frage ›' : 'Fertig ›'}</button>
   <button class="ghost-btn" id="sp-retry">↺ Nochmal versuchen</button>`;
+  let clean = false;
+  if (auto) runGram('sp-gram', txt).then(r => { if (!r) return; const n = $('#sp-nerr'); if (n) n.textContent = r.hoerbar; clean = !r.hoerbar && a.w >= 25; if (clean && n) n.textContent = '0 ✨'; });
   $('#sp-retry').onclick = () => renderSpeak();
   $('#sp-next').onclick = () => {
     let st;
     if (auto) st = a.st;
     else { const r = document.querySelectorAll('[data-idea]:checked').length / q.idees.length; st = r >= 1 ? 3 : r >= 0.6 ? 2 : r > 0 ? 1 : 0; }
-    const xp = 5 + st * 5;
+    const xp = 5 + st * 5 + (clean ? 5 : 0);
+    if (clean) S.sansFaute = (S.sansFaute || 0) + 1;
     SPK.xp += xp; SPK.stars.push(st);
     S.speakN++; if (st === 3) S.speak3++;
     if (q.key) S.done[q.key] = Math.max(S.done[q.key] || 0, Math.max(st, 1));
@@ -702,6 +750,7 @@ function simEval() {
       ${m.gespraech.map((q, i) => { const a = (sim.ans['g' + p][i] || '').trim(), r = a ? analyse(q, a) : null; return `<details class="box" style="box-shadow:none;background:var(--bg)"><summary>${r ? '⭐'.repeat(r.st) || '☆' : '❔'} ${esc(q.q)}</summary>
         ${r ? `<ul class="ideas">${q.idees.map((id, j) => `<li><span class="ic">${r.hits[j] ? '✅' : '⬜'}</span><span>${esc(id.t)}</span></li>`).join('')}</ul><p><b>Du:</b> ${highlightConn(a)}</p>` : `<ul class="ideas">${q.idees.map(id => `<li><span class="ic">•</span><span>${esc(id.t)}</span></li>`).join('')}</ul>`}
         <div class="model"><div class="mt"><span>💡 Musterantwort</span>${sayBtn(q.modele)}</div><p>${esc(q.modele)}</p></div></details>`; }).join('')}
+      ${gramBox('sim-gram' + p)}
       ${slider('s' + p, 'Sprache (60 %)', 'Wortschatz & Grammatik (Bandbreite, Korrektheit) · Aussprache & Intonation · Flüssigkeit & Zusammenhang · Eigenständigkeit (wenig Einhilfen)')}
       ${slider('i' + p, 'Inhalt (40 %)', 'Aufgabenbezug · Fachwissen aus dem Unterricht · Reflexion · begründetes Urteil')}
       <div class="muted" style="font-size:.85rem" id="res-p${p}"></div></div>`;
@@ -711,6 +760,11 @@ function simEval() {
     <div class="grade" id="sim-grade"></div>
     <details class="box"><summary>ℹ️ Wie wird gerechnet?</summary><p style="margin:0;font-size:.9rem">Pro Prüfungsteil zählt die sprachliche Leistung 60 % und die inhaltliche 40 %. Beide Teile gehen mit je 50 % in die Gesamtnote ein. Ist Sprache oder Inhalt eines Teils ungenügend (0 Punkte), kann dieser Teil höchstens 3 Punkte bekommen (AV Prüfungen, Anlage 1c).</p></details>
     <button class="big-btn green" id="sim-save">Ergebnis speichern (+100 XP)</button>`;
+  for (const { p, m } of parts) {
+    const all = [sim.tx['v' + p] || ''].concat(m.gespraech.map((q, i) => sim.ans['g' + p][i] || '')).map(x => x.trim()).filter(Boolean).join('\n\n');
+    if (all) runGram('sim-gram' + p, all).then(r => { const b = $('#sim-gram' + p); if (r && b) b.insertAdjacentHTML('beforeend', `<p class="muted" style="font-size:.82rem;margin:6px 0 0">👉 ${r.hoerbar} hörbare Fehler in ${all.split(/\s+/).length} Wörtern – nutze das für deine Einschätzung bei „Sprache“.</p>`); });
+    else { const b = $('#sim-gram' + p); if (b) b.remove(); }
+  }
   const upd = () => {
     const part = p => { const s = sim.rate['s' + p], i = sim.rate['i' + p]; let v = Math.round(0.6 * s + 0.4 * i); if (s === 0 || i === 0) v = Math.min(v, 3); return v; };
     const p1 = part(1), p2 = part(2), tot = Math.round((p1 + p2) / 2);
@@ -798,10 +852,13 @@ function openBadges() {
   $('#settings').innerHTML = `<div class="switch"><span>Sprechtempo der Prüferin</span></div><div class="opt-group" style="margin-top:0">${rates.map(([r, l]) => `<button class="opt${S.set.rate === r ? ' on' : ''}" data-rate-tts="${r}">${l}</button>`).join('')}<button class="opt" data-say="Bonjour ! Je suis votre examinatrice. Vous pouvez commencer quand vous voulez.">🔊 Test</button></div>
     <label class="switch"><span>Fragen automatisch vorlesen</span><input type="checkbox" id="st-auto" ${S.set.auto ? 'checked' : ''}></label>
     <label class="switch"><span>Fragen in der Simulation als Text zeigen</span><input type="checkbox" id="st-showq" ${S.set.showQ ? 'checked' : ''}></label>
+    <label class="switch"><span>Grammatik online prüfen (LanguageTool)</span><input type="checkbox" id="st-gram" ${S.set.gram !== false ? 'checked' : ''}></label>
+    <small class="muted">Beim Online-Check wird deine Antwort an die Server von LanguageTool (languagetool.org) geschickt. Ohne Online-Check prüfen nur die App-eigenen Regeln.</small><br>
     <small class="muted">${SP.canSpeak() ? '' : '🔇 Sprachausgabe wird auf diesem Gerät nicht unterstützt. '}${SP.canListen() ? '🎤 Spracherkennung verfügbar.' : '🎤 Spracherkennung hier nicht verfügbar – du kannst Antworten tippen oder selbst abhaken.'}</small>`;
   document.querySelectorAll('[data-rate-tts]').forEach(b => b.onclick = () => { S.set.rate = +b.dataset.rateTts; SP.setRate(S.set.rate); save(); openBadges(); SP.speak('Voici ma nouvelle vitesse.'); });
   $('#st-auto').onchange = e => { S.set.auto = e.target.checked; save(); };
   $('#st-showq').onchange = e => { S.set.showQ = e.target.checked; save(); };
+  $('#st-gram').onchange = e => { S.set.gram = e.target.checked; save(); };
   $('#badge-grid').innerHTML = BADGES.map(b => `<div class="badge${S.badges.includes(b[0]) ? '' : ' locked'}"><div class="bi">${b[1]}</div><b>${b[2]}</b><small>${b[3]}</small></div>`).join('');
   let armed = false;
   const box = $('#reset-box'); box.innerHTML = '<button class="ghost-btn danger" id="btn-reset">Fortschritt zurücksetzen</button>';
