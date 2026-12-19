@@ -1,5 +1,7 @@
 # mein-erster-test
 
+**Neu: [Dart-Coach](dart-coach/)**: Punkte zählen beim Steeldart mit Sprachausgabe (Caller) und Spracheingabe, X01, Cricket, Trainingsspiele, mehrere Spieler und Statistik mit Heatmap (Android-APK, iPhone/iPad über Safari, Web-App). Grundprogramm, die Kamera-Erkennung folgt.
+
 **Neu: Abi-Lern-Apps Mathematik (Berliner Grundkurs)**, alle mit Abi-Training, Hinweisen und Lösungswegen (Android-APK, iPhone/iPad über Safari, Web-App):
 
 - [Vektor-Quest](vektor-quest/): Analytische Geometrie

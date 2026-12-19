@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1512">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dart-Coach">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Dart-Coach</title>
+</head>
+<body>
+<div id="app"></div>
+<div id="flash" aria-live="assertive"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="modal" hidden></div>
+
+<script src="logik/basis.js"></script>
+<script src="logik/checkout.js"></script>
+<script src="logik/x01.js"></script>
+<script src="logik/cricket.js"></script>
+<script src="logik/training.js"></script>
+<script src="logik/spiel.js"></script>
+<script src="logik/sprachparser.js"></script>
+<script src="logik/ansage.js"></script>
+<script src="logik/statistik.js"></script>
+<script src="sprache.js"></script>
+<script src="board.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
