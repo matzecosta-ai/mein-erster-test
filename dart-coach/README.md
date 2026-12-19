@@ -1,6 +1,6 @@
 # Dart-Coach
 
-Zählt Punkte beim Steeldart, sagt sie an, führt Statistik und hat Trainingsspiele. Das ist das **Grundprogramm**: Eingabe per Touch oder Sprache. Die Kamera-Erkennung kommt später dazu und nutzt dieselbe Eingabe-Schnittstelle.
+Zählt Punkte beim Steeldart, sagt sie an, führt Statistik und hat Trainingsspiele. Eingabe per Touch, Sprache oder (Beta) Kamera.
 
 ## Was die App kann
 
@@ -16,6 +16,8 @@ Zählt Punkte beim Steeldart, sagt sie an, führt Statistik und hat Trainingsspi
 - 💾 Alles bleibt **nur auf dem Gerät**. Über eine Sicherung (Text zum Kopieren/Teilen) lassen sich Spieler und Statistik auf ein anderes Gerät übertragen.
 - Hoch- und Querformat (Tablet: Tafel links, Tastatur rechts), Bildschirm bleibt beim Spielen an.
 - 📷 **Kamera-Test (Beta)**: Darts per Handykamera erkennen und die Trefferquote an deinem Board messen (siehe unten).
+- 📷 **Kamera im Spiel (Beta)**: Mit dem Kamera-Knopf oben rechts im Spiel trägt die Kamera jeden Dart selbst ein und sagt ihn an. Falsch erkannt? Den Dart in der Leiste antippen und korrigieren. Werden die Darts gezogen, zählen fehlende Darts der Aufnahme als „daneben“, und der nächste Spieler ist dran.
+- 🔄 **Querformat**: Handy quer halten – links die Dartscheibe (Kamerabild oder gezeichnet, mit den Darts der Aufnahme), rechts das Scoreboard. Wer dran ist, steht groß oben, darunter die anderen in Wurfreihenfolge. Bei Cricket ohne Kamera steht links die Cricket-Tabelle.
 
 ## Kamera-Test (Beta)
 
@@ -31,6 +33,10 @@ Misst, wie gut eine einzelne Handykamera die Darts erkennt. Noch ohne KI, mit kl
 Feineinstellung: Empfindlichkeit, Unterschiede rot anzeigen (was die Kamera als „neu“ sieht), Ansage des erkannten Feldes.
 
 Mit künstlichen 3D-Bildern (echte Dart-Maße, Kamera über bzw. neben dem Board) erkennt die App 97–100 % der Darts, die Spitze liegt im Schnitt 1–1,5 Pixel daneben. Echte Fotos sind schwieriger (Schatten, Glanz, Belichtung, Darts verdecken sich). Wie gut es wirklich klappt, zeigt erst der Test an deinem Board.
+
+### Kamera im Spiel
+
+Voraussetzung ist eine Kalibrierung im Kamera-Test (Handy danach nicht mehr bewegen). Im Spiel auf 📷 tippen, mit **leerem** Board. Die Zahlentastatur ist dann eingeklappt („⌨ Eingabe“ klappt sie auf), z. B. für Darts, die herausgefallen sind. Korrekturen werden gezählt (Quote im Kamera-Test) und mit Position gespeichert, damit die Erkennung später daraus lernen kann.
 
 ## Installieren
 
@@ -52,7 +58,7 @@ web/logik/      Spielregeln, reines JavaScript ohne Oberfläche (getestet)
 web/app.js      Oberfläche; wirf(dart, quelle) ist die zentrale Eingabe für Touch, Sprache und später Kamera
 web/board.js    Dartboard als SVG (Heatmap)
 web/vision/     Kamera: geometrie.js (Homographie, Feld aus Punkt, Kamera-Lage), erkennung.js (Dart finden)
-web/kamera.js   Kamera-Test: Kalibrieren, Erkennen, Bewerten
+web/kamera.js   Kamera: Test (Kalibrieren, Erkennen, Bewerten) und Kamera im Spiel
 web/sprache.js  Sprachausgabe/-eingabe (Browser oder Android-Brücke)
 android/        WebView-Hülle mit Brücke für deutsche Sprachausgabe, Spracheingabe und Teilen
 ```
@@ -69,7 +75,7 @@ Jeder Dart kann neben Segment und Faktor auch eine Quelle (`q`) und Koordinaten 
 
 ## Nächste Schritte
 
-1. Kamera an echten Boards testen und verbessern; danach Kamera im Spiel nutzen (Vorschlag + Korrektur) und Lernmodus (Würfe als Trainingsdaten sammeln, später KI-Modell)
+1. Kamera an echten Boards testen und verbessern; Lernmodus (gesammelte Korrekturen als Trainingsdaten, später KI-Modell)
 2. Weitere Trainings (Checkout-Training, 121, Doppel-Runde, Scoring-Training) und Bot-Gegner
 3. Freihändige Spracheingabe (dauerhaft zuhören statt Taste)
 4. LED-Ring mit Kameras

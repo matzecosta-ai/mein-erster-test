@@ -15,7 +15,10 @@ function laden() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } c
 const E = Object.assign({
   geraet: '', schwelle: 28, kalib: null, zaehler: { richtig: 0, falsch: 0, verpasst: 0 }, ansage: true, maske: false,
   zoom: 1, zentrum: null,           // zoom: Kamera-Zoom (falls vorhanden) bzw. digitaler Zoom; zentrum: Bildmitte beim digitalen Zoom
-  nurDigital: false                 // true: Kamera-Zoom des Geräts nicht benutzen
+  nurDigital: false,                // true: Kamera-Zoom des Geräts nicht benutzen
+  imSpiel: false,                   // Kamera im Spiel benutzen
+  spielZaehler: { erkannt: 0, korrigiert: 0 },
+  lern: []                          // Korrekturen aus dem Spiel (Position + richtiges Feld) für spätere Verbesserungen
 }, laden());
 function sichern() { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { /* egal */ } }
 
@@ -27,18 +30,23 @@ const K = {
   punkte: [], Hi2b: null, Hb2i: null, kam: null, roi: null, linien: null,
   modus: 'aus', ref: null, leer: null, prev: null, ruhig: 0, bewegt: false, ruheZaehler: 0,
   imBoard: [], timer: null, raf: null, ziehen: -1, lupe: null, maske: null, maskeBild: null,
-  korrektur: null, korrMult: 1, status: '', geraete: []
+  korrektur: null, korrMult: 1, status: '', geraete: [], startet: false
 };
+
+// Das Video-Element bleibt die ganze Zeit bestehen (die Ansichten werden bei jedem Dart neu gezeichnet)
+K.video = document.createElement('video');
+K.video.id = 'kamVideo';
+K.video.muted = true; K.video.playsInline = true; K.video.setAttribute('playsinline', '');
+document.body.appendChild(K.video);
 
 // ---------- Ansicht ----------
 A.ANSICHTEN.kamera = () => A.kopf('Kamera-Test', 'Beta') + `
   <div class="inhalt kam">
-    <div class="kam-bild" id="kamBild" hidden><video id="kamVideo" playsinline muted></video><canvas id="kamCanvas"></canvas></div>
+    <div class="kam-bild" id="kamBild" hidden><canvas id="kamCanvas"></canvas></div>
     <div class="kam-status" id="kamStatus"></div>
     <div id="kamPanel"></div>
   </div>`;
 A.NACH_RENDER.kamera = () => {
-  K.video = document.getElementById('kamVideo');
   K.cv = document.getElementById('kamCanvas');
   K.ctx = K.cv.getContext('2d');
   K.cv.addEventListener('pointerdown', zeigerRunter);
@@ -53,11 +61,18 @@ A.NACH_RENDER.kamera = () => {
   panel();
 };
 A.VERLASSEN.kamera = () => stoppen();
-document.addEventListener('visibilitychange', () => { if (document.hidden && K.stream) { stoppen(); if (A.ansicht() === 'kamera') panel(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && K.stream) { stoppen(); if (A.ansicht() === 'kamera') panel(); }
+  if (!document.hidden && A.ansicht() === 'spiel' && E.imSpiel) A.render();
+});
 
 function quote() {
   const z = E.zaehler, n = z.richtig + z.falsch + z.verpasst;
   return { n, text: n ? `${z.richtig} von ${n} richtig (${Math.round(z.richtig / n * 100)} %) · ${z.falsch} falsch · ${z.verpasst} nicht erkannt` : 'Noch keine Würfe bewertet' };
+}
+function spielQuote() {
+  const z = E.spielZaehler;
+  return z.erkannt ? `${z.erkannt} Darts erkannt, ${z.korrigiert} korrigiert (${Math.round((z.erkannt - z.korrigiert) / z.erkannt * 100)} % richtig)` : '';
 }
 function status(t) { K.status = t; const el = document.getElementById('kamStatus'); if (el) el.textContent = t; }
 
@@ -81,7 +96,9 @@ function panel() {
         <li>Werfen. Die App erkennt jeden Dart, du tippst nur „Richtig“ oder „Falsch“.</li>
       </ol>
       <button class="knopf prim breit" data-a="kamStart">📷 Kamera starten</button>
-      ${quote().n ? `<p class="kam-klein">Bisher: ${quote().text}</p>` : ''}`;
+      ${quote().n ? `<p class="kam-klein">Bisher: ${quote().text}</p>` : ''}
+      ${spielQuote() ? `<p class="kam-klein">Im Spiel: ${spielQuote()}</p>` : ''}
+      ${E.kalib ? '<p class="kam-klein">Im Spiel schaltest du die Kamera mit 📷 oben rechts ein. Sie benutzt die Kalibrierung von hier.</p>' : ''}`;
     return;
   }
   const geraete = K.geraete.length > 1 ? `<div class="feld"><label>Kamera</label><select id="kamGeraet">${K.geraete.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === E.geraet ? 'selected' : ''}>${esc(d.label || 'Kamera ' + (i + 1))}</option>`).join('')}</select></div>` : '';
@@ -143,21 +160,30 @@ function korrekturPad() {
 }
 
 // ---------- Kamera ----------
-async function starten() {
+async function starten(ziel) {
+  ziel = ziel || 'test';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     A.toast('Kamera nicht verfügbar. Im Browser nur über https, in der App die Kamera-Erlaubnis geben.');
+    if (ziel === 'spiel') { E.imSpiel = false; sichern(); A.render(); }
     return;
   }
+  K.startet = true;
+  try { await kameraOeffnen(ziel); } finally { K.startet = false; }
+}
+async function kameraOeffnen(ziel) {
   try {
     const video = E.geraet ? { deviceId: { exact: E.geraet } } : { facingMode: { ideal: 'environment' } };
     // Volle Auflösung: wichtig, damit nach dem Heranzoomen noch genug Details da sind
     video.width = { ideal: 1920 }; video.height = { ideal: 1080 };
     K.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
   } catch (e) {
-    if (E.geraet) { E.geraet = ''; sichern(); return starten(); }
+    if (E.geraet) { E.geraet = ''; sichern(); return kameraOeffnen(ziel); }
     A.toast('Kamera konnte nicht gestartet werden: ' + (e.name === 'NotAllowedError' ? 'keine Erlaubnis' : e.message));
+    if (ziel === 'spiel') { E.imSpiel = false; sichern(); if (A.ansicht() === 'spiel') A.render(); }
     return;
   }
+  // Ansicht inzwischen verlassen? Dann gleich wieder aus
+  if (A.ansicht() !== (ziel === 'spiel' ? 'spiel' : 'kamera')) { K.stream.getTracks().forEach(t => t.stop()); K.stream = null; return; }
   try { K.geraete = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { K.geraete = []; }
   K.track = K.stream.getVideoTracks()[0];
   const einst = K.track.getSettings ? K.track.getSettings() : {};
@@ -172,12 +198,12 @@ async function starten() {
   } else E.zoom = Math.min(DIGITAL_MAX, Math.max(1, E.zoom));
 
   K.video.srcObject = K.stream;
-  document.getElementById('kamBild').hidden = false;
+  const bildEl = document.getElementById('kamBild'); if (bildEl) bildEl.hidden = false;
   await new Promise(r => { if (K.video.readyState >= 1) r(); else K.video.onloadedmetadata = r; });
   try { await K.video.play(); } catch (e) { /* stumm, sollte gehen */ }
   K.vw = K.video.videoWidth; K.vh = K.video.videoHeight;
-  leinwandGroesse();
   anzeigeSetzen();
+  leinwandGroesse();
   // Gespeicherte Kalibrierung übernehmen, wenn Bildformat und Kamera-Zoom passen
   K.punkte = [];
   const k = E.kalib;
@@ -186,11 +212,18 @@ async function starten() {
     K.punkte = k.punkte.map(([x, y]) => [x * f, y * f]);
   }
   kalibrierungBerechnen();
-  if (K.punkte.length === 4) testStarten();
+  if (ziel === 'spiel') {
+    if (K.punkte.length !== 4 || !K.Hi2b) {
+      stoppen(); E.imSpiel = false; sichern(); A.render();
+      if (await A.frage('Die Kalibrierung passt nicht mehr zur Kamera (anderer Zoom oder anderes Bildformat). Jetzt im Kamera-Test neu einrichten?', 'Einrichten')) A.zeige('kamera');
+      return;
+    }
+    spielStarten();
+  } else if (K.punkte.length === 4) testStarten();
   else { K.modus = 'einstellen'; status(''); }
   K.timer = setInterval(schritt, 110);
   zeichnen();
-  panel();
+  if (ziel === 'spiel') A.render(); else panel();
 }
 
 // Kamera-Zoom setzen und prüfen, ob das Gerät ihn wirklich übernimmt (manche melden Zoom, setzen ihn aber nicht)
@@ -212,17 +245,35 @@ function stoppen() {
   clearInterval(K.timer); K.timer = null;
   cancelAnimationFrame(K.raf); K.raf = null;
   K.modus = 'aus'; K.prev = K.ref = K.leer = null; K.imBoard = []; K.korrektur = null;
+  korrekturSchliessen();
   status('');
 }
 
 function leinwandGroesse() {
   if (!K.cv || !K.vw) return;
-  const b = Math.min(1280, K.vw);
-  K.cv.width = b; K.cv.height = Math.round(b * K.vh / K.vw);
+  const a = K.anz || { w: K.vw, h: K.vh };
+  const b = K.modus === 'spiel' ? 720 : Math.min(1280, K.vw);
+  const h = Math.round(b * a.h / a.w);
+  if (K.cv.width !== b) K.cv.width = b;
+  if (K.cv.height !== h) K.cv.height = h;
 }
 
-// Sichtbarer Ausschnitt (digitaler Zoom); beim Kamera-Zoom immer das ganze Bild
+// Sichtbarer Ausschnitt (digitaler Zoom); beim Kamera-Zoom immer das ganze Bild.
+// Im Spiel: quadratischer Ausschnitt um das Board.
 function anzeigeSetzen() {
+  if (K.modus === 'spiel' && K.Hb2i) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < 48; k++) {
+      const a = k / 48 * 2 * Math.PI;
+      const [x, y] = Geo.anwenden(K.Hb2i, 205 * Math.cos(a), 205 * Math.sin(a));
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    const seite = Math.max(x1 - x0, y1 - y0);
+    const w = Math.min(K.vw, seite), h = Math.min(K.vh, seite);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    K.anz = { x: Math.min(Math.max(0, cx - w / 2), K.vw - w), y: Math.min(Math.max(0, cy - h / 2), K.vh - h), w, h };
+    return;
+  }
   const z = K.hwZoom ? 1 : E.zoom;
   const w = K.vw / z, h = K.vh / z;
   const [cx, cy] = E.zentrum && !K.hwZoom ? [E.zentrum[0] * K.vw, E.zentrum[1] * K.vh] : [K.vw / 2, K.vh / 2];
@@ -280,6 +331,15 @@ function bild() {
   return Erkennung.grau(K.actx.getImageData(0, 0, PW, K.PH).data, PW, K.PH);
 }
 
+function spielStarten() {
+  K.modus = 'spiel';
+  K.imBoard = []; K.korrektur = null;
+  arbeitSetzen();
+  anzeigeSetzen();
+  leinwandGroesse();
+  status('Kamera bereit – Board sollte leer sein');
+}
+
 function testStarten() {
   K.modus = 'test';
   K.imBoard = []; K.korrektur = null;
@@ -291,7 +351,7 @@ const optionen = () => ({ schwelle: E.schwelle, roi: K.roi, richtung: K.kam ? (x
 
 // Läuft ca. 9× pro Sekunde: Bewegung beobachten; wenn es wieder ruhig ist, auswerten
 function schritt() {
-  if (!K.video || K.video.readyState < 2 || K.modus !== 'test' || !K.roi) return;
+  if (!K.video || K.video.readyState < 2 || (K.modus !== 'test' && K.modus !== 'spiel') || !K.roi) return;
   const cur = bild();
   if (!K.prev) { K.prev = K.ref = K.leer = cur; return; }
   const bew = Erkennung.bewegung(K.prev, cur, PW, K.PH, E.schwelle, K.roi);
@@ -313,7 +373,9 @@ function auswerten(cur) {
     const leer = Erkennung.analysiere(K.leer, cur, PW, K.PH, optionen());
     if (leer.status === 'nichts') {
       K.imBoard = []; K.korrektur = null; K.ref = K.leer = cur; K.maske = null;
+      korrekturSchliessen();
       status('Board leer – bereit'); panel();
+      if (K.modus === 'spiel') A.kameraLeer();
       return;
     }
   }
@@ -329,10 +391,19 @@ function auswerten(cur) {
   const tip = zuVideo(e.spitze.x, e.spitze.y), flight = zuVideo(e.spitze.flight.x, e.spitze.flight.y);
   const [bx, by] = Geo.anwenden(K.Hi2b, tip[0], tip[1]);
   const f = Geo.feld(bx, by);
-  K.imBoard.push({ tip, flight, dart: f.dart, mm: [bx, by], draht: f.draht, perGeometrie: e.spitze.perGeometrie, bewertung: null });
+  const eintrag = { tip, flight, dart: f.dart, mm: [bx, by], draht: f.draht, perGeometrie: e.spitze.perGeometrie, bewertung: null, idx: -1 };
+  K.imBoard.push(eintrag);
   K.ref = cur;
   K.korrektur = null;
   status('Erkannt: ' + Dart.kurz(f.dart));
+  if (K.modus === 'spiel') {
+    // Ins Spiel eintragen; die Ansage macht das Spiel (Feld + Punkte)
+    // Nummer schon vorher setzen: das Spiel zeichnet beim Eintragen die Leiste mit den Korrektur-Knöpfen neu
+    eintrag.idx = A.S.laufend ? A.S.laufend.darts.length : -1;
+    if (A.kameraWurf(f.dart, [bx, by]) < 0) eintrag.idx = -1;
+    else { E.spielZaehler.erkannt++; sichern(); }
+    return;
+  }
   if (E.ansage && window.Sprache) Sprache.sprich(Dart.sprech(f.dart));
   if (navigator.vibrate) navigator.vibrate(20);
   panel();
@@ -362,7 +433,11 @@ function zeichnen() {
     c.strokeStyle = 'rgba(40, 255, 130, 0.75)'; c.lineWidth = breite;
     for (const l of K.linien) { c.beginPath(); l.forEach(([x, y], i) => { const [X, Y] = abb(x, y); i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke(); }
   };
-  if (K.linien && K.modus !== 'einstellen') linienZeichnen(zuC, 1.5 * px);
+  if (K.linien && K.modus !== 'einstellen') {
+    if (K.modus === 'spiel') c.globalAlpha = 0.35;
+    linienZeichnen(zuC, 1.5 * px);
+    c.globalAlpha = 1;
+  }
   if (K.modus === 'test' && K.arb) {
     // Rahmen des ausgewerteten Bereichs
     const [x0, y0] = zuC(K.arb.x, K.arb.y);
@@ -389,8 +464,9 @@ function zeichnen() {
     c.beginPath(); c.moveTo(tx, ty); c.lineTo(fx, fy); c.stroke();
     c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(tx, ty, 5 * px, 0, 7); c.fill();
     c.font = `bold ${16 * px}px sans-serif`; c.textAlign = 'left'; c.textBaseline = 'bottom';
-    c.lineWidth = 4 * px; c.strokeStyle = '#000'; c.strokeText(Dart.kurz(dt.dart), tx + 8 * px, ty - 4 * px);
-    c.fillText(Dart.kurz(dt.dart), tx + 8 * px, ty - 4 * px);
+    const txt = Dart.kurz(dt.bewertung === 'falsch' ? dt.korrekt : dt.dart);
+    c.lineWidth = 4 * px; c.strokeStyle = '#000'; c.strokeText(txt, tx + 8 * px, ty - 4 * px);
+    c.fillText(txt, tx + 8 * px, ty - 4 * px);
   }
   // Lupe beim Kalibrieren: zeigt die Umgebung des Fingers stark vergrößert
   if (K.lupe) {
@@ -536,9 +612,43 @@ function foto() {
   A.toast('Foto gespeichert');
 }
 
+// ---------- Kamera im Spiel ----------
+A.HAKEN.kameraAn = () => E.imSpiel;
+A.HAKEN.kopfKnopf = () => `<button class="ikon ${E.imSpiel ? 'kam-an' : 'aus'}" data-a="kamSpiel" aria-label="Kamera">📷</button>`;
+A.HAKEN.brett = () => `<canvas id="kamCanvas"></canvas>${K.stream ? '' : '<div class="kam-start">Kamera startet …</div>'}`;
+A.HAKEN.leiste = sp => {
+  const n = sp.darts.length;
+  const chips = K.imBoard.filter(d => d.idx >= 0 && d.idx < n).map(d => {
+    const i = K.imBoard.indexOf(d);
+    return `<button class="${d.bewertung === 'falsch' ? 'falsch' : ''}" data-a="kamSpielKorr" data-v="${i}">${Dart.kurz(d.bewertung === 'falsch' ? d.korrekt : d.dart)}</button>`;
+  }).join('');
+  return `<div class="kam-leiste"><div class="kam-status" id="kamStatus">${esc(K.status)}</div>
+    ${chips ? `<div class="kam-chips"><small>Falsch erkannt? Antippen:</small>${chips}</div>` : ''}</div>`;
+};
+A.NACH_RENDER.spiel = () => {
+  if (!E.imSpiel) return;
+  const cv = document.getElementById('kamCanvas');
+  if (cv) { K.cv = cv; K.ctx = cv.getContext('2d'); leinwandGroesse(); }
+  if (!K.stream && !K.startet) starten('spiel');
+};
+A.VERLASSEN.spiel = () => { if (K.stream) stoppen(); };
+
+function korrekturSchliessen() {
+  const el = document.getElementById('kamKorr');
+  if (el) el.remove();
+  if (K.modus === 'spiel') K.korrektur = null;
+}
+function korrekturZeigen() {
+  if (K.modus !== 'spiel') { panel(); return; }
+  let el = document.getElementById('kamKorr');
+  if (!el) { el = document.createElement('div'); el.id = 'kamKorr'; document.body.appendChild(el); }
+  const d = K.imBoard[K.korrektur.i];
+  el.innerHTML = `<div class="box">${korrekturPad().replace('Was war es wirklich?', `Erkannt: <b style="display:inline;font-size:1rem">${Dart.kurz(d.dart)}</b> – was war es wirklich?`)}</div>`;
+}
+
 // ---------- Aktionen ----------
 Object.assign(A.AKTION, {
-  kamStart: () => starten(),
+  kamStart: () => starten('test'),
   kamEinstellen: () => { K.modus = 'einstellen'; K.imBoard = []; K.korrektur = null; anzeigeSetzen(); status(''); panel(); },
   kamZumKalib: () => { K.modus = 'kalibrieren'; status('Kalibrieren'); panel(); },
   kamZoomArt: async () => {
@@ -555,9 +665,36 @@ Object.assign(A.AKTION, {
   kamKalib: () => { K.modus = 'kalibrieren'; K.imBoard = []; K.korrektur = null; status('Kalibrieren'); panel(); },
   kamRichtig: () => { const d = K.imBoard[K.imBoard.length - 1]; if (!d || d.bewertung) return; d.bewertung = 'richtig'; E.zaehler.richtig++; sichern(); panel(); },
   kamFalsch: () => { K.korrektur = true; K.korrMult = 1; panel(); },
-  kamKorrMult: v => { K.korrMult = Number(v); panel(); },
-  kamKorrAbbr: () => { K.korrektur = null; panel(); },
+  kamKorrMult: v => { K.korrMult = Number(v); korrekturZeigen(); },
+  kamKorrAbbr: () => { K.korrektur = null; korrekturSchliessen(); panel(); },
+  kamSpiel: async () => {
+    if (E.imSpiel) { E.imSpiel = false; sichern(); stoppen(); A.render(); return; }
+    if (!E.kalib) {
+      if (await A.frage('Die Kamera ist noch nicht eingerichtet. Jetzt im Kamera-Test Zoom und Kalibrierung einstellen? Danach kommst du mit „Zurück“ wieder ins Spiel.', 'Einrichten')) A.zeige('kamera');
+      return;
+    }
+    E.imSpiel = true; sichern();
+    A.toast('Kamera an – bitte vorher die Darts aus dem Board ziehen');
+    A.render();
+  },
+  kamSpielKorr: v => { K.korrektur = { i: Number(v) }; K.korrMult = 1; korrekturZeigen(); },
   kamKorr: v => {
+    if (K.modus === 'spiel' && K.korrektur) {
+      const d = K.imBoard[K.korrektur.i], s = Number(v);
+      korrekturSchliessen();
+      if (!d) return;
+      const neu = Dart.neu(s, s === 0 ? 0 : (s === 25 ? 1 : K.korrMult));
+      if (Dart.kurz(neu) === Dart.kurz(d.bewertung === 'falsch' ? d.korrekt : d.dart)) return;
+      if (d.bewertung !== 'falsch') E.spielZaehler.korrigiert++;
+      d.korrekt = neu;
+      d.bewertung = Dart.kurz(neu) === Dart.kurz(d.dart) ? null : 'falsch';
+      if (!d.bewertung) E.spielZaehler.korrigiert--;
+      E.lern.push({ mm: d.mm.map(v => Math.round(v * 10) / 10), erkannt: Dart.kurz(d.dart), richtig: Dart.kurz(neu), zeit: Date.now() });
+      if (E.lern.length > 300) E.lern.splice(0, E.lern.length - 300);
+      sichern();
+      A.ersetzeDart(d.idx, neu);
+      return;
+    }
     const d = K.imBoard[K.imBoard.length - 1];
     if (!d) return;
     const s = Number(v);
@@ -573,7 +710,7 @@ Object.assign(A.AKTION, {
 });
 
 document.addEventListener('change', e => {
-  if (e.target.id === 'kamGeraet') { E.geraet = e.target.value; E.kalib = null; sichern(); stoppen(); starten(); return; }
+  if (e.target.id === 'kamGeraet') { E.geraet = e.target.value; E.kalib = null; sichern(); stoppen(); starten('test'); return; }
   const k = e.target.dataset.ke;
   if (!k || k === 'zoom') return;
   E[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
@@ -587,4 +724,5 @@ document.addEventListener('input', e => {
 
 // Für Tests: interner Zustand
 window.__kamera = K;
+window.__kameraEinst = E;
 })();

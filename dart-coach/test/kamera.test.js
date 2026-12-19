@@ -110,6 +110,58 @@ fs.writeFileSync(datei, Buffer.concat(teile));
   await seite2.$eval('[data-ke="zoom"]', el => { el.value = 3; el.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.ok(Math.abs(await seite2.evaluate(() => window.__kamera.anz.w) - 640 / 3) < 1);
 
+  // Kamera im Spiel, Handy quer: links das Kamerabild, rechts das Scoreboard
+  const seite3 = await browser.newPage({ viewport: { width: 844, height: 390 } });
+  seite3.on('pageerror', e => fehler.push(e.message));
+  seite3.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
+  await seite3.addInitScript(p => {
+    if (!localStorage.getItem('dartcoach.v1.kamera')) localStorage.setItem('dartcoach.v1.kamera', JSON.stringify({ kalib: { vw: 640, vh: 480, punkte: p }, ansage: false }));
+  }, punkte);
+  await seite3.goto('file://' + path.join(__dirname, '../web/index.html'));
+  await seite3.click('[data-a="zu"][data-v="neu"]');
+  for (const n of ['Anna', 'Ben']) { await seite3.fill('#neuerName', n); await seite3.click('[data-a="spielerNeu"]'); }
+  await seite3.click('[data-a="starten"]');
+  // Ohne Kamera: gezeichnete Scheibe links, Anna groß rechts
+  await seite3.click('[data-a="dart"][data-v="20"]');
+  assert.ok(await seite3.isVisible('.brett svg.board'), 'Scheibe links');
+  assert.ok(await seite3.isVisible('.tafel.quer .jetzt'), 'Scoreboard rechts');
+  assert.strictEqual(await seite3.textContent('.tafel.quer .jetzt .name span'), 'Anna');
+  assert.strictEqual(await seite3.locator('.brett .marke').count(), 1, 'Dart auf der Scheibe markiert');
+  const bb = await seite3.locator('.brett').boundingBox(), tb = await seite3.locator('.tafel.quer').boundingBox();
+  assert.ok(bb.x + bb.width <= tb.x + 1, 'Scheibe links vom Scoreboard');
+  if (bilder) await seite3.screenshot({ path: path.join(bilder, 'spiel-quer.png') });
+  await seite3.click('[data-a="rueck"]');
+  // Kamera einschalten
+  await seite3.click('[data-a="kamSpiel"]');
+  await seite3.waitForFunction(() => window.__kamera.modus === 'spiel');
+  await seite3.waitForFunction(() => window.DCApp.S.laufend.darts.length >= 2, null, { timeout: 30000 });
+  let darts = await seite3.evaluate(() => window.DCApp.S.laufend.darts);
+  assert.deepStrictEqual(darts.slice(0, 2).map(d => Dart.kurz(d) + ':' + d.q), ['T20:kamera', '5:kamera']);
+  assert.ok(darts[0].x !== undefined, 'Position wird gespeichert');
+  if (bilder) await seite3.screenshot({ path: path.join(bilder, 'spiel-quer-kamera.png') });
+  // Zweiten Dart korrigieren: war eine 20
+  await seite3.click('.kam-chips button[data-v="1"]');
+  if (bilder) await seite3.screenshot({ path: path.join(bilder, 'spiel-korrektur.png') });
+  await seite3.click('#kamKorr [data-a="kamKorr"][data-v="20"]');
+  darts = await seite3.evaluate(() => window.DCApp.S.laufend.darts);
+  assert.deepStrictEqual(darts.slice(0, 2).map(Dart.kurz), ['T20', '20']);
+  assert.strictEqual(darts[1].q, 'korrektur');
+  // Darts werden gezogen: dritter Dart zählt als daneben, Ben ist dran
+  await seite3.waitForFunction(() => window.DCApp.S.laufend.darts.length >= 3, null, { timeout: 30000 });
+  darts = await seite3.evaluate(() => window.DCApp.S.laufend.darts);
+  assert.ok(darts[2].s === 0 && darts.length === 3, 'dritter Dart daneben');
+  assert.strictEqual(await seite3.textContent('.tafel.quer .jetzt .name span'), 'Ben');
+  assert.ok((await seite3.textContent('.tafel.quer .folgt')).includes('421'), 'Anna hat 501 - 80 = 421');
+  const ez = await seite3.evaluate(() => window.__kameraEinst.spielZaehler);
+  assert.deepStrictEqual(ez, { erkannt: 2, korrigiert: 1 });
+  // Hochformat: Kamerabild oben als Streifen
+  await seite3.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await seite3.isVisible('#kamCanvas'));
+  if (bilder) await seite3.screenshot({ path: path.join(bilder, 'spiel-hoch-kamera.png') });
+  // Kamera wieder aus
+  await seite3.click('[data-a="kamSpiel"]');
+  assert.strictEqual(await seite3.evaluate(() => window.__kamera.stream), null);
+
   assert.deepStrictEqual(fehler, []);
   await browser.close();
   console.log('Kamera-Test bestanden');

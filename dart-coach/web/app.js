@@ -179,7 +179,10 @@ function ersteAnsage(sp, z) {
 }
 
 // ---------- Spielen ----------
-let mult = 1, vollesPad = false, letzteAufnahme = null, hoertZu = false;
+let mult = 1, vollesPad = false, letzteAufnahme = null, hoertZu = false, padOffen = false;
+// Erweiterungen (Kamera) können sich hier einklinken
+const HAKEN = {};
+const kameraAn = () => !!(HAKEN.kameraAn && HAKEN.kameraAn());
 
 ANSICHTEN.spiel = () => {
   const sp = S.laufend;
@@ -187,13 +190,66 @@ ANSICHTEN.spiel = () => {
   const z = Spiel.zustand(sp);
   const M = Spiel.MODI[sp.modus];
   const legInfo = z.leg > 1 || (sp.optionen.legs || 1) > 1 ? ' · Leg ' + z.leg : '';
-  const rechts = `<button class="ikon ${S.einst.ton ? '' : 'aus'}" data-a="ton" aria-label="Ton">${S.einst.ton ? '🔊' : '🔇'}</button><button class="ikon" data-a="menue" aria-label="Menü">⋯</button>`;
-  return `<div class="spiel">${kopf(M.name, (M.name === 'X01' ? Spiel.beschreibung(sp) : M.beschreibung(sp.optionen)) + legInfo, rechts)}
+  const rechts = `${HAKEN.kopfKnopf ? HAKEN.kopfKnopf() : ''}<button class="ikon ${S.einst.ton ? '' : 'aus'}" data-a="ton" aria-label="Ton">${S.einst.ton ? '🔊' : '🔇'}</button><button class="ikon" data-a="menue" aria-label="Menü">⋯</button>`;
+  const kam = kameraAn();
+  return `<div class="spiel modus-${sp.modus} ${kam ? 'mit-kamera' : ''}">${kopf(M.name, (M.name === 'X01' ? Spiel.beschreibung(sp) : M.beschreibung(sp.optionen)) + legInfo, rechts)}
+    <div class="brett">${kam && HAKEN.brett ? HAKEN.brett() : brettSvg(sp, z)}</div>
     ${tafel(sp, z)}
+    ${sp.modus === 'cricket' ? '' : querTafel(sp, z)}
     ${aufnahmeZeile(sp, z)}
     <div class="tipp">${tippZeile(sp, z)}</div>
+    ${kam && HAKEN.leiste ? HAKEN.leiste(sp, z) : ''}
     ${pad(sp, z)}</div>`;
 };
+
+// Dartscheibe mit den Darts der laufenden Aufnahme (ohne Kamera: an der Feldmitte bzw. an der echten Stelle)
+function brettSvg(sp, z) {
+  const marken = z.aufnahme.map((d, k) => {
+    if (!d.s) return '';
+    let [x, y] = d.x !== undefined ? [d.x, d.y] : DC.Geo.feldMitte(d);
+    if (d.x === undefined) {
+      // Gleiche Felder leicht versetzen, damit man alle Darts sieht
+      const gleich = z.aufnahme.slice(0, k).filter(e => e.s === d.s && e.m === d.m).length;
+      if (gleich) { const a = gleich * 2.1; x += 9 * Math.cos(a); y += 9 * Math.sin(a); }
+    }
+    return `<g class="marke"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#f2b33d" stroke="#000" stroke-width="2.5"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="800" fill="#000">${k + 1}</text></g>`;
+  }).join('');
+  return Board.svg().replace('</svg>', marken + '</svg>');
+}
+
+// Werte eines Spielers für die Tafeln
+function spielerInfo(sp, z, i) {
+  const st = z.stats[i];
+  let zahl = '', mini = '', extra = '';
+  if (sp.modus === 'x01') {
+    zahl = z.rest[i];
+    const l = z.letzte[i];
+    mini = `Ø ${Statistik.schnitt(st.punkte, st.darts).toFixed(1)}${l ? ' · Letzte: ' + (l.bust ? 'Bust' : l.punkte) : ''}`;
+  } else if (sp.modus === 'atc') {
+    const ziel = DC.ATC.ziel(z, i);
+    zahl = ziel === 25 ? 'Bull' : ziel;
+    extra = `<div class="balken"><i style="width:${Math.round(z.pos[i] / z.liste.length * 100)}%"></i></div>`;
+    mini = `${st.darts} Darts · ${st.hits} Treffer`;
+  } else if (sp.modus === 'bobs27') {
+    zahl = z.score[i];
+    const ziel = DC.Bobs27.ziel(z, i);
+    mini = z.raus[i] ? 'ausgeschieden' : z.durch[i] ? 'fertig' : `Ziel ${ziel === 25 ? 'Bull' : 'D' + ziel} · Runde ${z.runde[i] + 1}/21`;
+  }
+  return { zahl, mini, extra, raus: !!(z.raus && z.raus[i]) };
+}
+
+// Querformat: wer dran ist, steht groß oben, darunter die anderen in Wurfreihenfolge
+function querTafel(sp, z) {
+  const n = sp.spieler.length, i0 = z.dran;
+  const jetzt = spielerInfo(sp, z, i0);
+  let danach = '';
+  for (let k = 1; k < n; k++) {
+    const i = (i0 + k) % n, w = spielerInfo(sp, z, i);
+    danach += `<div class="folgt ${w.raus ? 'raus' : ''}"><span class="nr">${k === 1 ? 'Als Nächstes' : k + '.'}</span><span class="nm">${esc(sp.spieler[i].name)} ${legsPunkte(sp, z, i)}</span><b>${w.zahl}</b></div>`;
+  }
+  return `<div class="tafel quer"><div class="jetzt"><div class="name"><span>${esc(sp.spieler[i0].name)}</span>${legsPunkte(sp, z, i0)}</div>
+    <div class="riesig">${jetzt.zahl}</div>${jetzt.extra}<div class="mini">${jetzt.mini}</div></div>${danach}</div>`;
+}
 
 function legsPunkte(sp, z, i) {
   const ziel = sp.optionen.legs || 1;
@@ -204,23 +260,8 @@ function legsPunkte(sp, z, i) {
 function tafel(sp, z) {
   if (sp.modus === 'cricket') return cricketTafel(sp, z);
   const viele = sp.spieler.length > 4;
-  return `<div class="tafel ${viele ? 'viele' : ''}">${sp.spieler.map((p, i) => {
-    const st = z.stats[i];
-    let zahl = '', mini = '', extra = '';
-    if (sp.modus === 'x01') {
-      zahl = z.rest[i];
-      const l = z.letzte[i];
-      mini = `Ø ${Statistik.schnitt(st.punkte, st.darts).toFixed(1)}${l ? ' · Letzte: ' + (l.bust ? 'Bust' : l.punkte) : ''}`;
-    } else if (sp.modus === 'atc') {
-      const ziel = DC.ATC.ziel(z, i);
-      zahl = ziel === 25 ? 'Bull' : ziel;
-      extra = `<div class="balken"><i style="width:${Math.round(z.pos[i] / z.liste.length * 100)}%"></i></div>`;
-      mini = `${st.darts} Darts · ${st.hits} Treffer`;
-    } else if (sp.modus === 'bobs27') {
-      zahl = z.score[i];
-      const ziel = DC.Bobs27.ziel(z, i);
-      mini = z.raus[i] ? 'ausgeschieden' : z.durch[i] ? 'fertig' : `Ziel ${ziel === 25 ? 'Bull' : 'D' + ziel} · Runde ${z.runde[i] + 1}/21`;
-    }
+  return `<div class="tafel hoch ${viele ? 'viele' : ''}">${sp.spieler.map((p, i) => {
+    const { zahl, mini, extra } = spielerInfo(sp, z, i);
     const raus = (z.raus && z.raus[i]) ? 'raus' : '';
     return `<div class="sp ${i === z.dran ? 'dran' : ''} ${raus}"><div class="name"><span>${esc(p.name)}</span>${legsPunkte(sp, z, i)}</div>
       <div class="gross-zahl">${zahl}</div>${extra}<div class="mini">${mini}</div></div>`;
@@ -270,6 +311,10 @@ function mikroKnopf() {
 
 function pad(sp, z) {
   const mk = mikroKnopf();
+  if (kameraAn() && !padOffen) {
+    return `<div class="pad"><div class="reihe${mk ? '5' : '4'}"><button class="neben" data-a="dart" data-v="0" data-m="0">Daneben</button><button data-a="rueck" aria-label="Rückgängig">↶</button><button data-a="tastatur">⌨ Eingabe</button>${mk}<button data-a="weiter" aria-label="Aufnahme beenden">⏭</button></div></div>`;
+  }
+  const zu = kameraAn() ? `<button data-a="tastatur" class="tastatur-zu">Eingabe ausblenden</button>` : '';
   const unten = (extra) => `<div class="reihe${mk ? '4' : '3'}"><button class="neben" data-a="dart" data-v="0" data-m="0">Daneben</button><button data-a="rueck" aria-label="Rückgängig">↶</button>${mk}<button data-a="weiter" aria-label="Aufnahme beenden">⏭</button></div>${extra || ''}`;
 
   if (sp.modus === 'cricket' && !vollesPad) {
@@ -279,28 +324,28 @@ function pad(sp, z) {
       : `<button class="${m === 3 ? 'zahl t' : m === 2 ? 'zahl d' : ''}" data-a="dart" data-v="${s}" data-m="${m}">${m === 3 ? 'T' : m === 2 ? 'D' : ''}${s}</button>`;
     const zeilen = [[20, 19], [18, 17], [16, 15]].map(([a, b]) => [1, 2, 3].map(m => knopf(a, m)).join('') + [1, 2, 3].map(m => knopf(b, m)).join('')).join('')
       + knopf(25, 1) + knopf(25, 2) + `<button class="neben" data-a="dart" data-v="0" data-m="0">Miss</button><button data-a="rueck" aria-label="Rückgängig">↶</button>${mk || '<button data-a="pad">Alle</button>'}<button data-a="weiter" aria-label="Aufnahme beenden">⏭</button>`;
-    return `<div class="pad"><div class="reihe6">${zeilen}</div></div>`;
+    return `<div class="pad"><div class="reihe6">${zeilen}</div>${zu}</div>`;
   }
   if (sp.modus === 'atc' && !vollesPad) {
     const ziel = DC.ATC.ziel(z, z.dran);
     const knoepfe = ziel === 25
       ? `<button class="gross-knopf" data-a="dart" data-v="25" data-m="1">25</button><button class="gross-knopf zahl d" data-a="dart" data-v="25" data-m="2">Bull</button><button class="gross-knopf neben" data-a="dart" data-v="0" data-m="0">Daneben</button>`
       : `<button class="gross-knopf" data-a="dart" data-v="${ziel}" data-m="1">${ziel}<small>Single</small></button><button class="gross-knopf zahl d" data-a="dart" data-v="${ziel}" data-m="2">D${ziel}<small>Doppel</small></button><button class="gross-knopf zahl t" data-a="dart" data-v="${ziel}" data-m="3">T${ziel}<small>Triple</small></button>`;
-    return `<div class="pad"><div class="reihe3">${knoepfe}</div>${unten(`<button data-a="pad">Alle Felder zeigen</button>`)}</div>`;
+    return `<div class="pad"><div class="reihe3">${knoepfe}</div>${unten(`<button data-a="pad">Alle Felder zeigen</button>`)}${zu}</div>`;
   }
   if (sp.modus === 'bobs27' && !vollesPad) {
     const ziel = DC.Bobs27.ziel(z, z.dran);
     const name = ziel === 25 ? 'Bull' : 'D' + ziel;
-    return `<div class="pad"><div class="reihe3"><button class="gross-knopf zahl t breit2" data-a="dart" data-v="${ziel}" data-m="2">Treffer ${name}</button><button class="gross-knopf neben" data-a="dart" data-v="0" data-m="0">Daneben</button></div>${unten(`<button data-a="pad">Alle Felder zeigen</button>`)}</div>`;
+    return `<div class="pad"><div class="reihe3"><button class="gross-knopf zahl t breit2" data-a="dart" data-v="${ziel}" data-m="2">Treffer ${name}</button><button class="gross-knopf neben" data-a="dart" data-v="0" data-m="0">Daneben</button></div>${unten(`<button data-a="pad">Alle Felder zeigen</button>`)}${zu}</div>`;
   }
   const p = mult === 3 ? 'T' : mult === 2 ? 'D' : '';
   const kl = mult === 3 ? 't' : mult === 2 ? 'd' : '';
   let zahlen = '';
   for (let s = 1; s <= 20; s++) zahlen += `<button class="zahl ${kl}" data-a="dart" data-v="${s}">${p}${s}</button>`;
-  return `<div class="pad">
+  return `<div class="pad voll">
     <div class="reihe3"><button class="mult ${mult === 2 ? 'an' : ''}" data-a="mult" data-v="2">Double</button><button class="mult ${mult === 3 ? 'an' : ''}" data-a="mult" data-v="3">Triple</button>${sp.modus === 'x01' ? `<button data-a="dart" data-v="25" data-m="2" class="zahl d">Bull</button>` : `<button data-a="pad">Zurück</button>`}</div>
     <div class="reihe">${zahlen}</div>
-    <div class="reihe" style="grid-template-columns:repeat(${4 + (mk ? 1 : 0) + (sp.modus !== 'x01' ? 1 : 0)},1fr)"><button data-a="dart" data-v="25" data-m="1">25</button>${sp.modus !== 'x01' ? `<button data-a="dart" data-v="25" data-m="2" class="zahl d">Bull</button>` : ''}<button class="neben" data-a="dart" data-v="0" data-m="0">Miss</button><button data-a="rueck" aria-label="Rückgängig">↶</button>${mk}<button data-a="weiter" aria-label="Aufnahme beenden">⏭</button></div>
+    <div class="reihe" style="grid-template-columns:repeat(${4 + (mk ? 1 : 0) + (sp.modus !== 'x01' ? 1 : 0)},1fr)"><button data-a="dart" data-v="25" data-m="1">25</button>${sp.modus !== 'x01' ? `<button data-a="dart" data-v="25" data-m="2" class="zahl d">Bull</button>` : ''}<button class="neben" data-a="dart" data-v="0" data-m="0">Miss</button><button data-a="rueck" aria-label="Rückgängig">↶</button>${mk}<button data-a="weiter" aria-label="Aufnahme beenden">⏭</button></div>${zu}
   </div>`;
 }
 
@@ -313,12 +358,14 @@ function wirf(d, quelle) {
   mult = 1;
   sichern('laufend');
   if (navigator.vibrate) navigator.vibrate(12);
-  nachWurf(sp, z, vorher);
+  nachWurf(sp, z, quelle === 'kamera' ? d : null);
   return z;
 }
 
-function nachWurf(sp, z) {
-  const text = Ansage.nachWurf(sp, z, S.einst);
+function nachWurf(sp, z, kameraDart) {
+  let text = Ansage.nachWurf(sp, z, S.einst);
+  // Von der Kamera erkannte Darts einzeln ansagen, damit man Fehler sofort merkt
+  if (kameraDart) text = Dart.sprech(kameraDart) + '.' + (text ? ' ' + text : '');
   if (text && S.einst.ton) Sprache.sprich(text);
   for (const e of z.ev) {
     const name = e.sp !== null && e.sp !== undefined ? sp.spieler[e.sp].name : '';
@@ -345,6 +392,53 @@ function nachWurf(sp, z) {
     ergebnisSpeichern(sp, z);
     zeige('ende', true);
   } else render();
+}
+
+// ---------- Kamera im Spiel ----------
+// Erkannter Dart (mit Position in mm auf dem Board); gibt den Index in sp.darts zurück oder -1
+function kameraWurf(d, mm) {
+  if (ansicht !== 'spiel' || !S.laufend) return -1;
+  const z = wirf(Object.assign({}, d, { x: Math.round(mm[0] * 10) / 10, y: Math.round(mm[1] * 10) / 10 }), 'kamera');
+  return z ? S.laufend.darts.length - 1 : -1;
+}
+
+// Dart Nummer idx nachträglich korrigieren. Folgende Darts derselben Aufnahme werden neu eingetragen.
+function ersetzeDart(idx, d) {
+  const sp = S.laufend;
+  if (!sp || idx < 0 || idx >= sp.darts.length) return false;
+  const alt = sp.darts.slice(idx);
+  // Wer hat die folgenden Darts geworfen? (vor der Korrektur)
+  const werfer = [];
+  sp.darts.length = idx;
+  for (const e of alt) { werfer.push(Spiel.zustand(sp).dran); sp.darts.push(e); }
+  const warFertig = Spiel.zustand(sp).fertig;
+  sp.darts.length = idx;
+  sp.ende = null;
+  if (warFertig) { S.spiele = S.spiele.filter(g => g.id !== sp.id); sichern('spiele'); }
+  const neu = Object.assign({}, d);
+  if (alt[0].x !== undefined) { neu.x = alt[0].x; neu.y = alt[0].y; }
+  Spiel.wurf(sp, neu, 'korrektur');
+  let verworfen = 0;
+  for (let k = 1; k < alt.length; k++) {
+    const z = Spiel.zustand(sp);
+    if (z.fertig || z.dran !== werfer[k]) { verworfen = alt.length - k; break; }
+    sp.darts.push(alt[k]);
+  }
+  sichern('laufend');
+  letzteAufnahme = null;
+  if (verworfen) toast(verworfen === 1 ? 'Ein späterer Dart passte nicht mehr und wurde entfernt' : verworfen + ' spätere Darts passten nicht mehr und wurden entfernt');
+  const z = Spiel.zustand(sp);
+  if (z.fertig) { sp.ende = Date.now(); sichern('laufend'); ergebnisSpeichern(sp, z); zeige('ende', true); }
+  else if (ansicht === 'spiel') render();
+  return true;
+}
+
+// Die Kamera hat gesehen, dass die Darts gezogen wurden: offene Aufnahme mit „daneben“ auffüllen
+function kameraLeer() {
+  if (ansicht !== 'spiel' || !S.laufend) return;
+  const z = Spiel.zustand(S.laufend);
+  if (!z.fertig && z.aufnahme.length) { aufnahmeBeenden(); toast('Darts gezogen – fehlende Darts als „daneben“ gezählt'); }
+  else render();
 }
 
 function ergebnisSpeichern(sp, z) {
@@ -530,7 +624,7 @@ ANSICHTEN.einstellungen = () => {
     <p style="color:var(--leise);margin:0 2px 10px">Alles wird nur auf diesem Gerät gespeichert. Mit der Sicherung kannst du Spieler und Statistik auf ein anderes Gerät übertragen.</p>
     <div class="kacheln"><button class="knopf" data-a="export">⬆️ Sicherung erstellen</button><button class="knopf" data-a="import">⬇️ Sicherung laden</button></div>
     <button class="knopf rot breit" data-a="allesLoeschen">Alle Daten löschen</button>
-    <p style="color:var(--leise);text-align:center;font-size:.8rem;margin-top:24px">Dart-Coach · Version 0.4 · Grundprogramm + Kamera-Test (Beta)</p>
+    <p style="color:var(--leise);text-align:center;font-size:.8rem;margin-top:24px">Dart-Coach · Version 0.5 · Kamera im Spiel (Beta)</p>
   </div>`;
 };
 
@@ -610,6 +704,7 @@ const AKTION = {
   },
   mult: v => { mult = mult === Number(v) ? 1 : Number(v); render(); },
   pad: () => { vollesPad = !vollesPad; mult = 1; render(); },
+  tastatur: () => { padOffen = !padOffen; mult = 1; render(); },
   rueck: () => rueckgaengig(),
   weiter: () => aufnahmeBeenden(),
   mikro: () => mikro(),
@@ -672,7 +767,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset.e === 'tempo') document.getElementById('tempoWert').textContent = Number(e.target.value).toFixed(1);
 });
 // Schnittstelle für Erweiterungen (Kamera-Test)
-window.DCApp = { ANSICHTEN, AKTION, VERLASSEN, NACH_RENDER, zeige, render, toast, flash, modal, esc, kopf, S, wirf, ansicht: () => ansicht };
+window.DCApp = { ANSICHTEN, AKTION, VERLASSEN, NACH_RENDER, HAKEN, zeige, render, toast, flash, modal, frage, esc, kopf, S, wirf, kameraWurf, ersetzeDart, kameraLeer, ansicht: () => ansicht };
 
 // Zurück-Geste im Browser
 window.addEventListener('popstate', () => { if (zurueck()) history.pushState(null, ''); });
