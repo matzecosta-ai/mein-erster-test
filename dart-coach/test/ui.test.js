@@ -128,7 +128,7 @@ const bilder = process.argv[2];
   await page.waitForSelector('.board');
   assert.ok((await text('.inhalt')).includes('3-Dart-Schnitt'));
   await foto('08-statistik');
-  await page.screenshot({ path: bilder ? path.join(bilder, '08b-statistik-ganz.png') : '/dev/null', fullPage: true });
+  if (bilder) await page.screenshot({ path: path.join(bilder, '08b-statistik-ganz.png'), fullPage: true });
   await klick('[data-a="zurueck"]');
 
   // Einstellungen + Sicherung

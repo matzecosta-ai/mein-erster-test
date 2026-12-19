@@ -22,10 +22,11 @@ Zählt Punkte beim Steeldart, sagt sie an, führt Statistik und hat Trainingsspi
 Misst, wie gut eine einzelne Handykamera die Darts erkennt. Noch ohne KI, mit klassischer Bildverarbeitung:
 
 1. **Handy fest montieren** (Halterung neben/über dem Board, Lichtring an). Es darf sich danach nicht bewegen.
-2. **Kalibrieren:** Im Kamerabild die Mitte von **D20, D6, D3 und D11** antippen. Die App legt ein grünes Gitter über das Board; Punkte lassen sich verschieben (mit Lupe), bis die Drähte passen. Die Kalibrierung wird gespeichert.
-3. **Werfen:** Die App wartet, bis nach einer Bewegung wieder Ruhe ist, vergleicht mit dem Bild davor und findet den neuen Dart. Aus der Kalibrierung berechnet sie, wie die Kamera zum Board steht, und weiß so, welches Ende des Darts die Spitze ist. Nur die Spitze steckt in der Board-Ebene und wird in ein Feld umgerechnet.
-4. **Bewerten:** „Richtig“ oder „Falsch“ (dann das echte Feld wählen) tippen. Die App zählt die Trefferquote. Werden die Darts gezogen, erkennt sie das leere Board und beginnt eine neue Runde.
-5. **Foto speichern** legt ein Bild vom Board ab (Android: Bilder/Dart-Coach), z. B. um es zur Verbesserung der Erkennung weiterzugeben.
+2. **Bild einstellen (Zoom):** Heranzoomen, bis das Board das Bild füllt. Bietet das Handy einen echten Kamera-Zoom an, wird der genutzt; sonst zoomt die App digital in das Full-HD-Bild und holt das Board per Tipp aufs Bull in die Mitte. Nach dem Kalibrieren wertet die Erkennung automatisch nur den Board-Bereich in voller Auflösung aus.
+3. **Kalibrieren:** Im Kamerabild die Mitte von **D20, D6, D3 und D11** antippen. Die App legt ein grünes Gitter über das Board; Punkte lassen sich verschieben (mit Lupe), bis die Drähte passen. Die Kalibrierung wird gespeichert.
+4. **Werfen:** Die App wartet, bis nach einer Bewegung wieder Ruhe ist, vergleicht mit dem Bild davor und findet den neuen Dart. Aus der Kalibrierung berechnet sie, wie die Kamera zum Board steht, und weiß so, welches Ende des Darts die Spitze ist. Nur die Spitze steckt in der Board-Ebene und wird in ein Feld umgerechnet.
+5. **Bewerten:** „Richtig“ oder „Falsch“ (dann das echte Feld wählen) tippen. Die App zählt die Trefferquote. Werden die Darts gezogen, erkennt sie das leere Board und beginnt eine neue Runde.
+6. **Foto speichern** legt ein Bild vom Board ab (Android: Bilder/Dart-Coach), z. B. um es zur Verbesserung der Erkennung weiterzugeben.
 
 Feineinstellung: Empfindlichkeit, Unterschiede rot anzeigen (was die Kamera als „neu“ sieht), Ansage des erkannten Feldes.
 

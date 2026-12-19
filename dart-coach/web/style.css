@@ -184,8 +184,8 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--gruen); }
 .kam-liste li { margin: 6px 0; }
 .kam-klein { color: var(--leise); font-size: .85rem; }
 .kam-bild { position: relative; margin: 0 -14px; background: #000; }
-.kam-bild video { width: 100%; display: block; }
-.kam-bild canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.kam-bild video { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+.kam-bild canvas { display: block; width: 100%; height: auto; touch-action: none; }
 .kam-status { color: var(--gold); font-weight: 600; text-align: center; min-height: 22px; margin: 8px 0 4px; font-size: .9rem; }
 .kam-anweisung { background: var(--karte2); border-radius: 12px; padding: 14px; font-size: 1.1rem; text-align: center; margin: 6px 0; }
 .kam-anweisung span { color: var(--leise); font-size: .85rem; }

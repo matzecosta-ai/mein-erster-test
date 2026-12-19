@@ -50,6 +50,27 @@ fs.writeFileSync(datei, Buffer.concat(teile));
   // Darts werden gezogen (Hand, dann leeres Board) -> Runde zurückgesetzt
   await page.waitForFunction(() => window.__kamera.imBoard.length === 0, null, { timeout: 30000 });
 
+  // Ausgewertet wird nur der Board-Bereich, nicht das ganze Bild
+  const arb = await page.evaluate(() => window.__kamera.arb);
+  assert.ok(arb.w < 640 && arb.h < 480, 'Auswertung auf das Board begrenzt');
+
+  // Digitaler Zoom: 2×, Bull in die Mitte holen; die Kalibrierung bleibt gültig
+  await page.click('[data-a="kamEinstellen"]');
+  await page.$eval('[data-ke="zoom"]', el => { el.value = 2; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.strictEqual(await page.evaluate(() => window.__kamera.anz.w), 320);
+  const bull = Geo.anwenden(K.Hb2i, 0, 0);
+  const box = await page.locator('#kamCanvas').boundingBox();
+  const anz = await page.evaluate(() => window.__kamera.anz);
+  await page.mouse.click(box.x + (bull[0] - anz.x) / anz.w * box.width, box.y + (bull[1] - anz.y) / anz.h * box.height);
+  const anz2 = await page.evaluate(() => window.__kamera.anz);
+  assert.ok(Math.abs(anz2.x + anz2.w / 2 - bull[0]) < 3 && Math.abs(anz2.y + anz2.h / 2 - bull[1]) < 3, 'Bull in der Mitte');
+  if (bilder) await page.screenshot({ path: path.join(bilder, 'kamera-zoom.png') });
+  await page.click('[data-a="kamZumKalib"]');
+  assert.strictEqual(await page.evaluate(() => window.__kamera.punkte.length), 4);
+  await page.click('[data-a="kamTesten"]');
+  await page.waitForFunction(() => window.__kamera.imBoard.length >= 1, null, { timeout: 30000 });
+  if (bilder) await page.screenshot({ path: path.join(bilder, 'kamera-test-zoom.png') });
+
   // Kalibrierung ansehen
   await page.click('[data-a="kamKalib"]');
   if (bilder) await page.screenshot({ path: path.join(bilder, 'kamera-kalibrierung.png') });
