@@ -14,7 +14,8 @@ const KEY = 'dartcoach.v1.kamera';
 function laden() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 const E = Object.assign({
   geraet: '', schwelle: 28, kalib: null, zaehler: { richtig: 0, falsch: 0, verpasst: 0 }, ansage: true, maske: false,
-  zoom: 1, zentrum: null            // zoom: Kamera-Zoom (falls vorhanden) bzw. digitaler Zoom; zentrum: Bildmitte beim digitalen Zoom
+  zoom: 1, zentrum: null,           // zoom: Kamera-Zoom (falls vorhanden) bzw. digitaler Zoom; zentrum: Bildmitte beim digitalen Zoom
+  nurDigital: false                 // true: Kamera-Zoom des Geräts nicht benutzen
 }, laden());
 function sichern() { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { /* egal */ } }
 
@@ -22,7 +23,7 @@ const PW = 640;                     // Breite des Arbeitsbilds für die Bildvera
 const DIGITAL_MAX = 5;
 const K = {
   stream: null, track: null, video: null, cv: null, ctx: null, arbeit: null, actx: null,
-  vw: 0, vh: 0, hwZoom: null, anz: null, arb: null, PH: 0, s: 1,
+  vw: 0, vh: 0, hwZoom: null, hwZoomGeraet: null, anz: null, arb: null, PH: 0, s: 1,
   punkte: [], Hi2b: null, Hb2i: null, kam: null, roi: null, linien: null,
   modus: 'aus', ref: null, leer: null, prev: null, ruhig: 0, bewegt: false, ruheZaehler: 0,
   imBoard: [], timer: null, raf: null, ziehen: -1, lupe: null, maske: null, maskeBild: null,
@@ -86,8 +87,9 @@ function panel() {
   const geraete = K.geraete.length > 1 ? `<div class="feld"><label>Kamera</label><select id="kamGeraet">${K.geraete.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === E.geraet ? 'selected' : ''}>${esc(d.label || 'Kamera ' + (i + 1))}</option>`).join('')}</select></div>` : '';
   if (K.modus === 'einstellen') {
     el.innerHTML = `<div class="kam-anweisung">Bild einstellen</div>
-      <p class="kam-klein">Zoome heran, bis das ganze Board mit dem Zahlenring <b>gerade noch</b> ins Bild passt.${K.hwZoom ? '' : ' Tippe aufs Bull, um das Board in die Mitte zu holen.'}</p>
+      <p class="kam-klein">Zoome heran, bis das ganze Board mit dem Zahlenring <b>gerade noch</b> ins Bild passt: mit dem Regler oder ${K.hwZoom ? '− / +' : '<b>zwei Fingern im Bild</b> (wie bei Fotos). Mit einem Finger verschiebst du das Bild, Antippen holt die Stelle in die Mitte'}.</p>
       ${zoomRegler()}
+      ${K.hwZoomGeraet ? `<button class="knopf" data-a="kamZoomArt">${K.hwZoom ? 'Zoomt das Bild nicht? Digitalen Zoom benutzen' : 'Kamera-Zoom des Handys benutzen'}</button>` : ''}
       ${geraete}
       <button class="knopf prim breit" data-a="kamZumKalib">Weiter: kalibrieren</button>`;
     return;
@@ -113,7 +115,7 @@ function panel() {
         : `<div class="kacheln"><button class="knopf prim" data-a="kamRichtig">✓ Richtig</button><button class="knopf rot" data-a="kamFalsch">✗ Falsch</button></div>`}</div>`;
   }
   if (K.korrektur) karte = korrekturPad();
-  el.innerHTML = `${karte}
+  el.innerHTML = `${K.hwZoom ? '' : zoomRegler()}${karte}
     <div class="kam-runde">${K.imBoard.map(d => `<span class="${d.bewertung || ''}">${Dart.kurz(d.bewertung === 'falsch' ? d.korrekt : d.dart)}</span>`).join('') || '<span class="leer">noch keine Darts im Board</span>'}</div>
     <p class="kam-quote">${quote().text}</p>
     <div class="kacheln">
@@ -162,10 +164,11 @@ async function starten() {
   if (einst.deviceId && !E.geraet) E.geraet = einst.deviceId;
   // Echter Kamera-Zoom, wenn das Gerät ihn anbietet
   const cap = K.track.getCapabilities ? K.track.getCapabilities() : {};
-  K.hwZoom = cap.zoom && cap.zoom.max > cap.zoom.min ? { min: cap.zoom.min, max: cap.zoom.max, step: cap.zoom.step } : null;
+  K.hwZoomGeraet = cap.zoom && cap.zoom.max > cap.zoom.min ? { min: cap.zoom.min, max: cap.zoom.max, step: cap.zoom.step } : null;
+  K.hwZoom = E.nurDigital ? null : K.hwZoomGeraet;
   if (K.hwZoom) {
     E.zoom = Math.min(K.hwZoom.max, Math.max(K.hwZoom.min, E.zoom));
-    await hwZoomSetzen(E.zoom);
+    if (!await hwZoomSetzen(E.zoom)) { K.hwZoom = null; E.zoom = 1; }
   } else E.zoom = Math.min(DIGITAL_MAX, Math.max(1, E.zoom));
 
   K.video.srcObject = K.stream;
@@ -190,8 +193,17 @@ async function starten() {
   panel();
 }
 
+// Kamera-Zoom setzen und prüfen, ob das Gerät ihn wirklich übernimmt (manche melden Zoom, setzen ihn aber nicht)
 async function hwZoomSetzen(z) {
-  try { await K.track.applyConstraints({ advanced: [{ zoom: z }] }); } catch (e) { /* manche Geräte melden Zoom, setzen ihn aber nicht */ }
+  try { await K.track.applyConstraints({ advanced: [{ zoom: z }] }); } catch (e) { return false; }
+  const ist = K.track.getSettings ? K.track.getSettings().zoom : undefined;
+  return typeof ist === 'number' && Math.abs(ist - z) < 0.11;
+}
+function aufDigitalUmschalten(meldung) {
+  K.hwZoom = null;
+  E.zoom = Math.min(DIGITAL_MAX, Math.max(1, E.zoom));
+  if (meldung) A.toast(meldung);
+  anzeigeSetzen();
 }
 
 function stoppen() {
@@ -400,32 +412,95 @@ function videoPunkt(e) {
   const r = K.cv.getBoundingClientRect();
   return [K.anz.x + (e.clientX - r.left) / r.width * K.anz.w, K.anz.y + (e.clientY - r.top) / r.height * K.anz.h];
 }
+// Ein Finger: Kalibrierpunkt setzen/verschieben bzw. Bild verschieben; zwei Finger: zoomen (digital)
+const finger = new Map();
+let pinch = null, schieben = null, neuerPunkt = false;
+function bildschirmAnteil(x, y) { const r = K.cv.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; }
+
 function zeigerRunter(e) {
   if (!K.vw || !K.anz) return;
+  finger.set(e.pointerId, [e.clientX, e.clientY]);
+  try { K.cv.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+  e.preventDefault();
+  if (finger.size === 2) {
+    // Ein gerade gesetzter Punkt war der Anfang einer Zoom-Geste: wieder entfernen
+    if (K.ziehen >= 0) { if (neuerPunkt) K.punkte.pop(); K.ziehen = -1; K.lupe = null; kalibrierungBerechnen(); panel(); }
+    schieben = null;
+    if (!K.hwZoom) {
+      const [p1, p2] = [...finger.values()];
+      const [fx, fy] = bildschirmAnteil((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+      pinch = { d0: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) || 1, z0: E.zoom, fest: [K.anz.x + fx * K.anz.w, K.anz.y + fy * K.anz.h] };
+    }
+    return;
+  }
+  if (finger.size > 2) return;
   const p = videoPunkt(e);
-  if (K.modus === 'einstellen' && !K.hwZoom) {
-    // Angetippte Stelle in die Bildmitte holen
-    E.zentrum = [p[0] / K.vw, p[1] / K.vh]; sichern();
+  if (K.modus === 'kalibrieren') {
+    const nah = K.anz.w * 0.05;
+    neuerPunkt = false;
+    K.ziehen = K.punkte.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < nah);
+    if (K.ziehen < 0 && K.punkte.length < 4) { K.punkte.push(p); K.ziehen = K.punkte.length - 1; neuerPunkt = true; }
+    if (K.ziehen >= 0) K.lupe = p;
+    else if (!K.hwZoom) schieben = { x: e.clientX, y: e.clientY, anz: Object.assign({}, K.anz), bewegt: false, p };
+    return;
+  }
+  if (!K.hwZoom && (K.modus === 'einstellen' || K.modus === 'test')) {
+    schieben = { x: e.clientX, y: e.clientY, anz: Object.assign({}, K.anz), bewegt: false, p };
+  }
+}
+
+function zeigerBewegt(e) {
+  if (!finger.has(e.pointerId)) return;
+  finger.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && finger.size === 2) {
+    const [p1, p2] = [...finger.values()];
+    const [fx, fy] = bildschirmAnteil((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+    digitalZoom(pinch.z0 * Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) / pinch.d0, pinch.fest, fx, fy);
+    return;
+  }
+  if (schieben) {
+    const r = K.cv.getBoundingClientRect();
+    const dx = e.clientX - schieben.x, dy = e.clientY - schieben.y;
+    if (Math.hypot(dx, dy) > 8) schieben.bewegt = true;
+    if (!schieben.bewegt) return;
+    const a = schieben.anz;
+    E.zentrum = [(a.x + a.w / 2 - dx / r.width * a.w) / K.vw, (a.y + a.h / 2 - dy / r.height * a.h) / K.vh];
     anzeigeSetzen();
     return;
   }
-  if (K.modus !== 'kalibrieren') return;
-  const nah = K.anz.w * 0.05;
-  K.ziehen = K.punkte.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < nah);
-  if (K.ziehen < 0 && K.punkte.length < 4) { K.punkte.push(p); K.ziehen = K.punkte.length - 1; }
-  if (K.ziehen >= 0) { K.cv.setPointerCapture(e.pointerId); K.lupe = p; e.preventDefault(); }
-}
-function zeigerBewegt(e) {
   if (K.ziehen < 0) return;
   const p = videoPunkt(e);
   K.punkte[K.ziehen] = p; K.lupe = p;
   if (K.punkte.length === 4) kalibrierungBerechnen();
 }
-function zeigerHoch() {
+
+function zeigerHoch(e) {
+  finger.delete(e.pointerId);
+  if (pinch) { if (finger.size < 2) { pinch = null; sichern(); } return; }
+  if (schieben) {
+    // Nur angetippt (nicht geschoben): beim Einstellen diese Stelle in die Mitte holen
+    if (!schieben.bewegt && K.modus === 'einstellen') { E.zentrum = [schieben.p[0] / K.vw, schieben.p[1] / K.vh]; anzeigeSetzen(); }
+    schieben = null; sichern();
+    return;
+  }
   if (K.ziehen < 0) return;
-  K.ziehen = -1; K.lupe = null;
+  K.ziehen = -1; K.lupe = null; neuerPunkt = false;
   kalibrierungBerechnen();
   panel();
+}
+
+function zoomAnzeigen() {
+  const w = document.getElementById('kamZoomWert'); if (w) w.textContent = E.zoom.toFixed(1) + '×';
+  const r = document.querySelector('[data-ke="zoom"]'); if (r) r.value = E.zoom;
+}
+
+// Digitaler Zoom so, dass der Videopunkt „fest“ unter der Bildschirmstelle (Anteil fx, fy) bleibt
+function digitalZoom(z, fest, fx, fy) {
+  E.zoom = Math.round(Math.min(DIGITAL_MAX, Math.max(1, z)) * 100) / 100;
+  const w = K.vw / E.zoom, h = K.vh / E.zoom;
+  E.zentrum = [(fest[0] - fx * w + w / 2) / K.vw, (fest[1] - fy * h + h / 2) / K.vh];
+  anzeigeSetzen();
+  zoomAnzeigen();
 }
 
 async function zoomSetzen(z) {
@@ -434,13 +509,18 @@ async function zoomSetzen(z) {
   if (z === E.zoom) return;
   E.zoom = z; sichern();
   if (hw) {
-    await hwZoomSetzen(z);
+    if (!await hwZoomSetzen(z)) {
+      E.zoom = 1;
+      aufDigitalUmschalten('Der Kamera-Zoom funktioniert auf diesem Gerät nicht – digitaler Zoom ist jetzt aktiv.');
+      await zoomSetzen(z);
+      panel();
+      return;
+    }
     // Kamera-Zoom verändert das Bild: vorhandene Kalibrierung passt nicht mehr
     if (K.punkte.length) { K.punkte = []; kalibrierungBerechnen(); A.toast('Zoom geändert – bitte neu kalibrieren'); }
   }
   anzeigeSetzen();
-  const w = document.getElementById('kamZoomWert'); if (w) w.textContent = z.toFixed(1) + '×';
-  const r = document.querySelector('[data-ke="zoom"]'); if (r) r.value = z;
+  zoomAnzeigen();
 }
 
 // ---------- Foto speichern (ganzes Kamerabild in voller Auflösung) ----------
@@ -461,6 +541,13 @@ Object.assign(A.AKTION, {
   kamStart: () => starten(),
   kamEinstellen: () => { K.modus = 'einstellen'; K.imBoard = []; K.korrektur = null; anzeigeSetzen(); status(''); panel(); },
   kamZumKalib: () => { K.modus = 'kalibrieren'; status('Kalibrieren'); panel(); },
+  kamZoomArt: async () => {
+    E.nurDigital = !!K.hwZoom; sichern();
+    if (K.hwZoom) { await hwZoomSetzen(K.hwZoom.min); E.zoom = 1; aufDigitalUmschalten(); }
+    else { K.hwZoom = K.hwZoomGeraet; E.zoom = K.hwZoom.min; E.zentrum = null; await hwZoomSetzen(E.zoom); anzeigeSetzen(); }
+    if (K.punkte.length) { K.punkte = []; kalibrierungBerechnen(); A.toast('Zoom-Art geändert – bitte neu kalibrieren'); }
+    panel();
+  },
   kamZoomSchritt: v => zoomSetzen(E.zoom + Number(v) * (K.hwZoom ? Math.max(K.hwZoom.step || 0.1, (K.hwZoom.max - K.hwZoom.min) / 20) : 0.25)),
   kamPunktWeg: () => { K.punkte.pop(); kalibrierungBerechnen(); panel(); },
   kamNeuKalib: () => { K.punkte = []; kalibrierungBerechnen(); panel(); },

@@ -65,6 +65,21 @@ fs.writeFileSync(datei, Buffer.concat(teile));
   const anz2 = await page.evaluate(() => window.__kamera.anz);
   assert.ok(Math.abs(anz2.x + anz2.w / 2 - bull[0]) < 3 && Math.abs(anz2.y + anz2.h / 2 - bull[1]) < 3, 'Bull in der Mitte');
   if (bilder) await page.screenshot({ path: path.join(bilder, 'kamera-zoom.png') });
+
+  // Zwei-Finger-Zoom: Finger auseinander -> stärker gezoomt
+  const zeiger = (typ, id, x, y) => page.$eval('#kamCanvas', (el, a) => el.dispatchEvent(new PointerEvent(a.typ, { pointerId: a.id, clientX: a.x, clientY: a.y, bubbles: true, isPrimary: a.id === 1 })), { typ, id, x, y });
+  const mx = box.x + box.width / 2, my = box.y + box.height / 2;
+  await zeiger('pointerdown', 1, mx - 40, my); await zeiger('pointerdown', 2, mx + 40, my);
+  await zeiger('pointermove', 2, mx + 120, my);
+  await zeiger('pointerup', 1, mx - 40, my); await zeiger('pointerup', 2, mx + 120, my);
+  const zoomNachher = await page.evaluate(() => window.__kamera.anz.w);
+  assert.ok(zoomNachher < 320 * 0.6, 'Zwei-Finger-Zoom vergrößert (Breite ' + zoomNachher + ')');
+  // Ein Finger: Bild verschieben
+  const vorher = await page.evaluate(() => window.__kamera.anz.x);
+  await zeiger('pointerdown', 3, mx, my); await zeiger('pointermove', 3, mx + 60, my); await zeiger('pointerup', 3, mx + 60, my);
+  assert.ok(await page.evaluate(() => window.__kamera.anz.x) < vorher, 'Bild verschoben');
+  // zurück auf 2× (Regler) für den Rest des Tests
+  await page.$eval('[data-ke="zoom"]', el => { el.value = 2; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.click('[data-a="kamZumKalib"]');
   assert.strictEqual(await page.evaluate(() => window.__kamera.punkte.length), 4);
   await page.click('[data-a="kamTesten"]');
@@ -77,6 +92,23 @@ fs.writeFileSync(datei, Buffer.concat(teile));
   await page.click('[data-a="zurueck"]');
   await page.waitForSelector('.logo');
   assert.strictEqual(await page.evaluate(() => window.__kamera.stream), null, 'Kamera muss aus sein');
+
+  // Gerät meldet Kamera-Zoom, setzt ihn aber nicht -> automatisch digitaler Zoom
+  const seite2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  seite2.on('pageerror', e => fehler.push(e.message));
+  await seite2.addInitScript(() => {
+    localStorage.removeItem('dartcoach.v1.kamera');
+    MediaStreamTrack.prototype.getCapabilities = () => ({ zoom: { min: 1, max: 8, step: 0.1 } });
+    MediaStreamTrack.prototype.applyConstraints = async () => {};
+  });
+  await seite2.goto('file://' + path.join(__dirname, '../web/index.html'));
+  await seite2.click('[data-a="zu"][data-v="kamera"]');
+  await seite2.click('[data-a="kamStart"]');
+  await seite2.waitForFunction(() => window.__kamera.modus === 'einstellen');
+  assert.strictEqual(await seite2.evaluate(() => window.__kamera.hwZoom), null, 'nicht funktionierender Kamera-Zoom wird nicht benutzt');
+  assert.ok((await seite2.textContent('#kamPanel')).includes('digital'));
+  await seite2.$eval('[data-ke="zoom"]', el => { el.value = 3; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.ok(Math.abs(await seite2.evaluate(() => window.__kamera.anz.w) - 640 / 3) < 1);
 
   assert.deepStrictEqual(fehler, []);
   await browser.close();
