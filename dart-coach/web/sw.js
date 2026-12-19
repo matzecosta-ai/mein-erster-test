@@ -1,8 +1,9 @@
 // Offline-Cache für die App. Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'dart-coach-v1';
+const VERSION = 'dart-coach-v2';
 const DATEIEN = ['./', 'index.html', 'style.css', 'app.js', 'sprache.js', 'board.js', 'manifest.webmanifest',
   'logik/basis.js', 'logik/checkout.js', 'logik/x01.js', 'logik/cricket.js', 'logik/training.js',
   'logik/spiel.js', 'logik/sprachparser.js', 'logik/ansage.js', 'logik/statistik.js',
+  'vision/geometrie.js', 'vision/erkennung.js', 'kamera.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

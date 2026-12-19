@@ -67,8 +67,11 @@ const DARTBOARD_LOGO = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48
 // ---------- Navigation ----------
 let ansicht = 'start';
 const stapel = [];
+// Ansichten können beim Verlassen aufräumen (z. B. Kamera ausschalten) und nach dem Zeichnen starten
+const VERLASSEN = {}, NACH_RENDER = {};
 function zeige(v, ohneStapel) {
   if (!ohneStapel && v !== ansicht) stapel.push(ansicht);
+  if (v !== ansicht && VERLASSEN[ansicht]) VERLASSEN[ansicht]();
   ansicht = v;
   if (v !== 'spiel') sperreLoesen();
   render();
@@ -89,7 +92,7 @@ function kopf(titel, unter, rechts) {
 }
 
 const ANSICHTEN = {};
-function render() { app.innerHTML = ANSICHTEN[ansicht](); }
+function render() { app.innerHTML = ANSICHTEN[ansicht](); if (NACH_RENDER[ansicht]) NACH_RENDER[ansicht](); }
 
 // ---------- Startseite ----------
 ANSICHTEN.start = () => {
@@ -101,6 +104,7 @@ ANSICHTEN.start = () => {
       <button class="gross ${lauf ? '' : 'haupt'}" data-a="zu" data-v="neu"><span class="i">🎯</span><div>Neues Spiel<small>X01, Cricket, Training</small></div></button>
       <button class="gross" data-a="zu" data-v="spielerListe"><span class="i">👥</span><div>Spieler<small>${S.spieler.length} angelegt</small></div></button>
       <button class="gross" data-a="zu" data-v="statistik"><span class="i">📊</span><div>Statistik<small>${S.spiele.length} Spiele gespeichert</small></div></button>
+      <button class="gross" data-a="zu" data-v="kamera"><span class="i">📷</span><div>Kamera-Test <small>Beta: Darts per Kamera erkennen und Trefferquote messen</small></div></button>
       <button class="gross" data-a="zu" data-v="einstellungen"><span class="i">⚙️</span><div>Einstellungen<small>Sprachausgabe, Spracheingabe, Daten</small></div></button>
     </div></div>`;
 };
@@ -526,7 +530,7 @@ ANSICHTEN.einstellungen = () => {
     <p style="color:var(--leise);margin:0 2px 10px">Alles wird nur auf diesem Gerät gespeichert. Mit der Sicherung kannst du Spieler und Statistik auf ein anderes Gerät übertragen.</p>
     <div class="kacheln"><button class="knopf" data-a="export">⬆️ Sicherung erstellen</button><button class="knopf" data-a="import">⬇️ Sicherung laden</button></div>
     <button class="knopf rot breit" data-a="allesLoeschen">Alle Daten löschen</button>
-    <p style="color:var(--leise);text-align:center;font-size:.8rem;margin-top:24px">Dart-Coach · Version 0.1 · Grundprogramm</p>
+    <p style="color:var(--leise);text-align:center;font-size:.8rem;margin-top:24px">Dart-Coach · Version 0.2 · Grundprogramm + Kamera-Test (Beta)</p>
   </div>`;
 };
 
@@ -667,9 +671,13 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   if (e.target.dataset.e === 'tempo') document.getElementById('tempoWert').textContent = Number(e.target.value).toFixed(1);
 });
+// Schnittstelle für Erweiterungen (Kamera-Test)
+window.DCApp = { ANSICHTEN, AKTION, VERLASSEN, NACH_RENDER, zeige, render, toast, flash, modal, esc, kopf, S, wirf, ansicht: () => ansicht };
+
 // Zurück-Geste im Browser
 window.addEventListener('popstate', () => { if (zurueck()) history.pushState(null, ''); });
 history.pushState(null, '');
 
-render();
+// Erst zeichnen, wenn alle Skripte (auch kamera.js) geladen sind
+document.addEventListener('DOMContentLoaded', render);
 })();

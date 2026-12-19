@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Kamera-Test: Darts per Kamera erkennen -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Nur für Android 9 und älter nötig, um Fotos in „Bilder“ zu speichern -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <!-- Ab Android 11 nötig, damit die App die Sprachausgabe und die Spracheingabe des Systems findet -->
     <queries>
         <intent>

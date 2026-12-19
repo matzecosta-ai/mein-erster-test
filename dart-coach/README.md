@@ -15,6 +15,21 @@ Zählt Punkte beim Steeldart, sagt sie an, führt Statistik und hat Trainingsspi
 - ↶ **Rückgängig** über Aufnahmen und Legs hinweg, sogar nach dem Game Shot. Ein unterbrochenes Spiel wird gespeichert und kann fortgesetzt werden.
 - 💾 Alles bleibt **nur auf dem Gerät**. Über eine Sicherung (Text zum Kopieren/Teilen) lassen sich Spieler und Statistik auf ein anderes Gerät übertragen.
 - Hoch- und Querformat (Tablet: Tafel links, Tastatur rechts), Bildschirm bleibt beim Spielen an.
+- 📷 **Kamera-Test (Beta)**: Darts per Handykamera erkennen und die Trefferquote an deinem Board messen (siehe unten).
+
+## Kamera-Test (Beta)
+
+Misst, wie gut eine einzelne Handykamera die Darts erkennt. Noch ohne KI, mit klassischer Bildverarbeitung:
+
+1. **Handy fest montieren** (Halterung neben/über dem Board, Lichtring an). Es darf sich danach nicht bewegen.
+2. **Kalibrieren:** Im Kamerabild die Mitte von **D20, D6, D3 und D11** antippen. Die App legt ein grünes Gitter über das Board; Punkte lassen sich verschieben (mit Lupe), bis die Drähte passen. Die Kalibrierung wird gespeichert.
+3. **Werfen:** Die App wartet, bis nach einer Bewegung wieder Ruhe ist, vergleicht mit dem Bild davor und findet den neuen Dart. Aus der Kalibrierung berechnet sie, wie die Kamera zum Board steht, und weiß so, welches Ende des Darts die Spitze ist. Nur die Spitze steckt in der Board-Ebene und wird in ein Feld umgerechnet.
+4. **Bewerten:** „Richtig“ oder „Falsch“ (dann das echte Feld wählen) tippen. Die App zählt die Trefferquote. Werden die Darts gezogen, erkennt sie das leere Board und beginnt eine neue Runde.
+5. **Foto speichern** legt ein Bild vom Board ab (Android: Bilder/Dart-Coach), z. B. um es zur Verbesserung der Erkennung weiterzugeben.
+
+Feineinstellung: Empfindlichkeit, Unterschiede rot anzeigen (was die Kamera als „neu“ sieht), Ansage des erkannten Feldes.
+
+Mit künstlichen 3D-Bildern (echte Dart-Maße, Kamera über bzw. neben dem Board) erkennt die App 97–100 % der Darts, die Spitze liegt im Schnitt 1–1,5 Pixel daneben. Echte Fotos sind schwieriger (Schatten, Glanz, Belichtung, Darts verdecken sich). Wie gut es wirklich klappt, zeigt erst der Test an deinem Board.
 
 ## Installieren
 
@@ -34,7 +49,9 @@ web/logik/      Spielregeln, reines JavaScript ohne Oberfläche (getestet)
   ansage.js       Text für den Caller
   statistik.js    Auswertung über alle Spiele
 web/app.js      Oberfläche; wirf(dart, quelle) ist die zentrale Eingabe für Touch, Sprache und später Kamera
-web/board.js    Dartboard als SVG (Heatmap, später Kamera-Kalibrierung)
+web/board.js    Dartboard als SVG (Heatmap)
+web/vision/     Kamera: geometrie.js (Homographie, Feld aus Punkt, Kamera-Lage), erkennung.js (Dart finden)
+web/kamera.js   Kamera-Test: Kalibrieren, Erkennen, Bewerten
 web/sprache.js  Sprachausgabe/-eingabe (Browser oder Android-Brücke)
 android/        WebView-Hülle mit Brücke für deutsche Sprachausgabe, Spracheingabe und Teilen
 ```
@@ -45,11 +62,13 @@ Jeder Dart kann neben Segment und Faktor auch eine Quelle (`q`) und Koordinaten 
 
 - Logik-Tests: `node test/logik.test.js` (X01 inkl. Bust/Double-In/Legs/Undo, alle Checkout-Wege 2–170, Cricket, Training, Spracheingabe, Ansagen, Statistik)
 - Oberflächen-Test mit Playwright: `node test/ui.test.js [ordner-für-screenshots]`
+- Kamera-Erkennung mit künstlichen 3D-Bildern: `node test/vision.test.js`
+- Kamera-Test der App mit künstlicher Kamera (erzeugt ein Video und spielt es Chromium als Kamera vor): `node test/kamera.test.js [ordner]`
 - APK bauen (JDK 17+ und Android SDK): `cd android && ./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Nächste Schritte
 
-1. Kamera-Machbarkeitstest (Board kalibrieren, Dart vorher/nachher erkennen, Lernmodus: Eingaben per Touch/Sprache werden zu Trainingsdaten)
+1. Kamera an echten Boards testen und verbessern; danach Kamera im Spiel nutzen (Vorschlag + Korrektur) und Lernmodus (Würfe als Trainingsdaten sammeln, später KI-Modell)
 2. Weitere Trainings (Checkout-Training, 121, Doppel-Runde, Scoring-Training) und Bot-Gegner
 3. Freihändige Spracheingabe (dauerhaft zuhören statt Taste)
 4. LED-Ring mit Kameras

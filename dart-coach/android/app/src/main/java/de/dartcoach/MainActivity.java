@@ -1,20 +1,32 @@
 package de.dartcoach;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -26,6 +38,8 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private static final int REQ_SPEECH = 42;
+    private static final int REQ_KAMERA = 43;
+    private PermissionRequest wartendeAnfrage;
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -53,7 +67,23 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new Bruecke(), "AndroidSpeech");
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // Kamera für den Kamera-Test: erst die Android-Erlaubnis holen, dann der Web-App geben
+            @Override
+            public void onPermissionRequest(PermissionRequest anfrage) {
+                runOnUiThread(() -> {
+                    boolean nurKamera = true;
+                    for (String r : anfrage.getResources()) if (!PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) nurKamera = false;
+                    if (!nurKamera) { anfrage.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        anfrage.grant(anfrage.getResources());
+                    } else {
+                        wartendeAnfrage = anfrage;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_KAMERA);
+                    }
+                });
+            }
+        });
         setContentView(web);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
@@ -106,6 +136,34 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Foto vom Board speichern (Ordner „Bilder/Dart-Coach“), damit man es weitergeben kann. */
+        @JavascriptInterface
+        public void bildSpeichern(String name, String base64) {
+            try {
+                byte[] daten = Base64.decode(base64, Base64.DEFAULT);
+                String ort;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                    v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Dart-Coach");
+                    Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(daten); }
+                    ort = "Bilder/Dart-Coach";
+                } else {
+                    File ordner = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Dart-Coach");
+                    ordner.mkdirs();
+                    File f = new File(ordner, name);
+                    try (FileOutputStream out = new FileOutputStream(f)) { out.write(daten); }
+                    ort = f.getAbsolutePath();
+                }
+                final String text = "Foto gespeichert: " + ort;
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, text, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Foto konnte nicht gespeichert werden", Toast.LENGTH_LONG).show());
+            }
+        }
+
         @JavascriptInterface
         public void share(String text) {
             runOnUiThread(() -> {
@@ -129,6 +187,15 @@ public class MainActivity extends Activity {
             if (r != null && !r.isEmpty()) text = r.get(0);
         }
         js("window.__sttResult && window.__sttResult(" + quote(text) + "); window.__sttEnd && window.__sttEnd();");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_KAMERA || wartendeAnfrage == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) wartendeAnfrage.grant(wartendeAnfrage.getResources());
+        else wartendeAnfrage.deny();
+        wartendeAnfrage = null;
     }
 
     @Override
