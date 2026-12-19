@@ -6,7 +6,7 @@ const vm = require('vm');
 
 const ctx = {}; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['logik/basis', 'vision/geometrie', 'vision/erkennung']) {
+for (const f of ['logik/basis', 'vision/geometrie', 'vision/erkennung', 'vision/ausrichten']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../web', f + '.js'), 'utf8'), ctx, { filename: f });
 }
 const { Geo } = ctx.DC;
@@ -35,10 +35,14 @@ function kameraBauen(C) {
   return { C, proj, Hb2i, Hi2b: Geo.invers(Hb2i) };
 }
 
-function boardBild(K) {
-  const g = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const [bx, by] = Geo.anwenden(K.Hi2b, x, y);
+// w, h: anderes Bildformat derselben Kamera (z. B. Hochformat 480×640: Handy um die Linse gedreht,
+// die Bildmitte bleibt die optische Achse)
+// versatz: Bildinhalt zusätzlich verschoben (Linse sitzt nicht genau im Drehpunkt der Halterung)
+function boardBild(K, w = W, h = H, versatz = [0, 0]) {
+  const g = new Uint8Array(w * h);
+  const ox = (W - w) / 2 - versatz[0], oy = (H - h) / 2 - versatz[1];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [bx, by] = Geo.anwenden(K.Hi2b, x + ox, y + oy);
     const f = Geo.feld(bx, by);
     let v;
     if (f.r > 225) v = 120;
@@ -50,7 +54,7 @@ function boardBild(K) {
       else v = gerade ? 92 : 112;
       if (f.draht < 0.6) v = 170;   // Drähte
     }
-    g[y * W + x] = Math.max(0, Math.min(255, v + Math.round((zufall() - 0.5) * 8)));
+    g[y * w + x] = Math.max(0, Math.min(255, v + Math.round((zufall() - 0.5) * 8)));
   }
   return g;
 }

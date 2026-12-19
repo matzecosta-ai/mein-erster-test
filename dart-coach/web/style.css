@@ -262,3 +262,11 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--gruen); }
 .kam-pad button { background: var(--karte2); border-radius: 8px; min-height: 42px; font-weight: 700; }
 .kam-pad button:nth-last-child(-n+4) { font-size: .85rem; }
 .kam select { width: 100%; }
+
+/* Kamera-Test quer: Bild links, Bedienung rechts */
+@media (orientation: landscape) {
+  .kam:has(.kam-bild:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 12px; align-items: start; }
+  .kam .kam-bild { grid-column: 1; grid-row: 1 / span 2; margin: 0; position: sticky; top: 0; background: none; }
+  .kam .kam-bild canvas { width: auto; max-width: 100%; max-height: calc(100dvh - 70px); margin: 0 auto; background: #000; }
+  .kam .kam-status, .kam #kamPanel { grid-column: 2; }
+}

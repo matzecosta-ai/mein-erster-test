@@ -34,6 +34,10 @@ Feineinstellung: Empfindlichkeit, Unterschiede rot anzeigen (was die Kamera als 
 
 Mit künstlichen 3D-Bildern (echte Dart-Maße, Kamera über bzw. neben dem Board) erkennt die App 97–100 % der Darts, die Spitze liegt im Schnitt 1–1,5 Pixel daneben. Echte Fotos sind schwieriger (Schatten, Glanz, Belichtung, Darts verdecken sich). Wie gut es wirklich klappt, zeigt erst der Test an deinem Board.
 
+### Hoch- und Querformat
+
+Die Kalibrierung wird je Ausrichtung gespeichert. Gibt es für die aktuelle Haltung noch keine, rechnet die App sie aus der anderen um (das Bild dreht sich um die Bildmitte). Beim Kalibrieren merkt sie sich außerdem, wie das leere Board aussieht (in Board-Koordinaten, also unabhängig von Format und Zoom). Bei jedem Kamerastart und nach dem Drehen schiebt sie die vier Kalibrierpunkte so, dass das Bild wieder genau dazu passt (`web/vision/ausrichten.js`). Das gleicht auch aus, dass die Linse nicht im Drehpunkt der Halterung sitzt, und kleine Verschiebungen des Handys. Findet sie das Board nicht wieder, bittet sie um neues Kalibrieren.
+
 ### Kamera im Spiel
 
 Voraussetzung ist eine Kalibrierung im Kamera-Test (Handy danach nicht mehr bewegen). Im Spiel auf 📷 tippen, mit **leerem** Board. Die Zahlentastatur ist dann eingeklappt („⌨ Eingabe“ klappt sie auf), z. B. für Darts, die herausgefallen sind. Korrekturen werden gezählt (Quote im Kamera-Test) und mit Position gespeichert, damit die Erkennung später daraus lernen kann.
@@ -57,7 +61,7 @@ web/logik/      Spielregeln, reines JavaScript ohne Oberfläche (getestet)
   statistik.js    Auswertung über alle Spiele
 web/app.js      Oberfläche; wirf(dart, quelle) ist die zentrale Eingabe für Touch, Sprache und später Kamera
 web/board.js    Dartboard als SVG (Heatmap)
-web/vision/     Kamera: geometrie.js (Homographie, Feld aus Punkt, Kamera-Lage), erkennung.js (Dart finden)
+web/vision/     Kamera: geometrie.js (Homographie, Feld aus Punkt, Kamera-Lage), erkennung.js (Dart finden), ausrichten.js (Kalibrierung nachführen)
 web/kamera.js   Kamera: Test (Kalibrieren, Erkennen, Bewerten) und Kamera im Spiel
 web/sprache.js  Sprachausgabe/-eingabe (Browser oder Android-Brücke)
 android/        WebView-Hülle mit Brücke für deutsche Sprachausgabe, Spracheingabe und Teilen

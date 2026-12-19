@@ -6,20 +6,27 @@
 // wird: nach dem Kalibrieren nur der Board-Bereich, in voller Auflösung).
 (function () {
 'use strict';
-const { Dart, Geo, Erkennung } = window.DC;
+const { Dart, Geo, Erkennung, Ausrichten } = window.DC;
 const A = window.DCApp;
 const { esc } = A;
 const KEY = 'dartcoach.v1.kamera';
 
 function laden() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 const E = Object.assign({
-  geraet: '', schwelle: 28, kalib: null, zaehler: { richtig: 0, falsch: 0, verpasst: 0 }, ansage: true, maske: false,
+  geraet: '', schwelle: 28,
+  kalibs: {},                       // Kalibrierung je Ausrichtung: { hoch, quer }
+  vorlage: null,                    // So sieht das leere Board aus (für automatisches Nachführen)
+  zaehler: { richtig: 0, falsch: 0, verpasst: 0 }, ansage: true, maske: false,
   zoom: 1, zentrum: null,           // zoom: Kamera-Zoom (falls vorhanden) bzw. digitaler Zoom; zentrum: Bildmitte beim digitalen Zoom
   nurDigital: false,                // true: Kamera-Zoom des Geräts nicht benutzen
   imSpiel: false,                   // Kamera im Spiel benutzen
   spielZaehler: { erkannt: 0, korrigiert: 0 },
   lern: []                          // Korrekturen aus dem Spiel (Position + richtiges Feld) für spätere Verbesserungen
 }, laden());
+// Ältere Versionen hatten nur eine Kalibrierung
+if (E.kalib) { if (!E.kalibs.hoch && !E.kalibs.quer) E.kalibs[E.kalib.vh > E.kalib.vw ? 'hoch' : 'quer'] = Object.assign({ quelle: 'hand' }, E.kalib); delete E.kalib; }
+const ausrichtung = (w, h) => h > w ? 'hoch' : 'quer';
+const hatKalib = () => !!(E.kalibs.hoch || E.kalibs.quer);
 function sichern() { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { /* egal */ } }
 
 const PW = 640;                     // Breite des Arbeitsbilds für die Bildverarbeitung
@@ -30,7 +37,7 @@ const K = {
   punkte: [], Hi2b: null, Hb2i: null, kam: null, roi: null, linien: null,
   modus: 'aus', ref: null, leer: null, prev: null, ruhig: 0, bewegt: false, ruheZaehler: 0,
   imBoard: [], timer: null, raf: null, ziehen: -1, lupe: null, maske: null, maskeBild: null,
-  korrektur: null, korrMult: 1, status: '', geraete: [], startet: false
+  korrektur: null, korrMult: 1, status: '', geraete: [], startet: false, quelle: 'hand', dreht: false
 };
 
 // Das Video-Element bleibt die ganze Zeit bestehen (die Ansichten werden bei jedem Dart neu gezeichnet)
@@ -94,13 +101,15 @@ function panel() {
         <li>Handy <b>fest</b> neben oder über dem Board befestigen (Halterung, Lichtring an). Es darf sich danach nicht mehr bewegen.</li>
         <li>Kamera starten, heranzoomen, bis das Board das Bild füllt, dann die 4 Doppelfelder <b>D20, D6, D3, D11</b> antippen.</li>
         <li>Werfen. Die App erkennt jeden Dart, du tippst nur „Richtig“ oder „Falsch“.</li>
+        <li>Hoch- oder Querformat: Drehst du das Handy, passt die App die Kalibrierung automatisch an.</li>
       </ol>
       <button class="knopf prim breit" data-a="kamStart">📷 Kamera starten</button>
       ${quote().n ? `<p class="kam-klein">Bisher: ${quote().text}</p>` : ''}
       ${spielQuote() ? `<p class="kam-klein">Im Spiel: ${spielQuote()}</p>` : ''}
-      ${E.kalib ? '<p class="kam-klein">Im Spiel schaltest du die Kamera mit 📷 oben rechts ein. Sie benutzt die Kalibrierung von hier.</p>' : ''}`;
+      ${hatKalib() ? '<p class="kam-klein">Im Spiel schaltest du die Kamera mit 📷 oben rechts ein. Sie benutzt die Kalibrierung von hier.</p>' : ''}`;
     return;
   }
+  if (K.modus === 'laden') { el.innerHTML = '<div class="kam-anweisung">Einen Moment …</div>'; return; }
   const geraete = K.geraete.length > 1 ? `<div class="feld"><label>Kamera</label><select id="kamGeraet">${K.geraete.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === E.geraet ? 'selected' : ''}>${esc(d.label || 'Kamera ' + (i + 1))}</option>`).join('')}</select></div>` : '';
   if (K.modus === 'einstellen') {
     el.innerHTML = `<div class="kam-anweisung">Bild einstellen</div>
@@ -146,6 +155,7 @@ function panel() {
     <div class="feld"><label>Empfindlichkeit: <span id="kamSchwelleWert">${E.schwelle}</span> (kleiner = empfindlicher)</label><input type="range" min="12" max="60" step="2" value="${E.schwelle}" data-ke="schwelle"></div>
     <label class="schalter"><div>Unterschiede rot zeigen<small>Was die Kamera als „neu“ erkennt</small></div><input type="checkbox" data-ke="maske" ${E.maske ? 'checked' : ''}></label>
     <label class="schalter"><div>Erkannte Felder ansagen</div><input type="checkbox" data-ke="ansage" ${E.ansage ? 'checked' : ''}></label>
+    ${K.guete ? `<p class="kam-klein">Bildabgleich mit dem kalibrierten Board: ${Math.round(K.guete * 100)} %</p>` : ''}
     <p class="kam-klein">Ausgewertet wird ein Bereich von ${K.arb ? Math.round(K.arb.w) + ' × ' + Math.round(K.arb.h) : '–'} Kamerapixeln (Kamera: ${K.vw} × ${K.vh}).</p>
     <button class="knopf breit" data-a="kamZaehlerReset">Zähler zurücksetzen</button>`;
 }
@@ -201,29 +211,142 @@ async function kameraOeffnen(ziel) {
   const bildEl = document.getElementById('kamBild'); if (bildEl) bildEl.hidden = false;
   await new Promise(r => { if (K.video.readyState >= 1) r(); else K.video.onloadedmetadata = r; });
   try { await K.video.play(); } catch (e) { /* stumm, sollte gehen */ }
-  K.vw = K.video.videoWidth; K.vh = K.video.videoHeight;
-  anzeigeSetzen();
-  leinwandGroesse();
-  // Gespeicherte Kalibrierung übernehmen, wenn Bildformat und Kamera-Zoom passen
-  K.punkte = [];
-  const k = E.kalib;
-  if (k && Math.abs(k.vw / k.vh - K.vw / K.vh) < 0.01 && (!K.hwZoom || Math.abs((k.hwZoom || 1) - E.zoom) < 0.05)) {
-    const f = K.vw / k.vw;
-    K.punkte = k.punkte.map(([x, y]) => [x * f, y * f]);
-  }
-  kalibrierungBerechnen();
-  if (ziel === 'spiel') {
-    if (K.punkte.length !== 4 || !K.Hi2b) {
-      stoppen(); E.imSpiel = false; sichern(); A.render();
-      if (await A.frage('Die Kalibrierung passt nicht mehr zur Kamera (anderer Zoom oder anderes Bildformat). Jetzt im Kamera-Test neu einrichten?', 'Einrichten')) A.zeige('kamera');
-      return;
-    }
-    spielStarten();
-  } else if (K.punkte.length === 4) testStarten();
-  else { K.modus = 'einstellen'; status(''); }
   K.timer = setInterval(schritt, 110);
   zeichnen();
-  if (ziel === 'spiel') A.render(); else panel();
+  await einrichten(ziel);
+}
+
+const warte = ms => new Promise(r => setTimeout(r, ms));
+
+// Bildformat übernehmen, passende Kalibrierung laden (oder aus der anderen Ausrichtung umrechnen) und
+// automatisch an das aktuelle Bild anpassen. Läuft beim Start und wenn das Handy gedreht wird.
+async function einrichten(ziel) {
+  K.dreht = true;
+  try { await einrichtenInnen(ziel); } finally { K.dreht = false; }
+}
+async function einrichtenInnen(ziel) {
+  const zeigen = () => { if (ziel === 'spiel') { if (A.ansicht() === 'spiel') A.render(); } else panel(); };
+  K.vw = K.video.videoWidth; K.vh = K.video.videoHeight;
+  K.modus = 'laden'; K.prev = K.ref = K.leer = null; K.imBoard = []; K.korrektur = null; korrekturSchliessen();
+  K.Hb2i = null;
+  anzeigeSetzen();
+  leinwandGroesse();
+  const k = kalibLaden();
+  K.punkte = k ? k.punkte : [];
+  K.quelle = k ? k.quelle : 'hand';
+  kalibrierungBerechnen(K.quelle);
+  if (ziel === 'spiel' && (K.punkte.length !== 4 || !K.Hi2b)) {
+    stoppen(); E.imSpiel = false; sichern(); A.render();
+    if (await A.frage('Für diese Kamera (bzw. diesen Zoom) gibt es noch keine Kalibrierung. Jetzt im Kamera-Test einrichten?', 'Einrichten')) A.zeige('kamera');
+    return;
+  }
+  if (K.punkte.length !== 4 || !K.Hi2b) { K.modus = 'einstellen'; status(''); zeigen(); return; }
+
+  // Ein Moment, bis Belichtung und Fokus eingependelt sind, dann nachführen
+  status(k.quelle === 'abgeleitet' ? 'Kalibrierung wird auf ' + (ausrichtung(K.vw, K.vh) === 'hoch' ? 'Hochformat' : 'Querformat') + ' angepasst …' : 'Kalibrierung wird geprüft …');
+  zeigen();
+  await warte(700);
+  if (!K.stream) return;
+  const r = nachfuehren();
+  const format = ausrichtung(K.vw, K.vh) === 'hoch' ? 'Hochformat' : 'Querformat';
+  let meldung = '';
+  if (r.ok && k.quelle === 'abgeleitet') meldung = 'Kalibrierung automatisch auf ' + format + ' angepasst';
+  else if (r.ok && r.bewegt > 1.5) meldung = 'Kalibrierung automatisch nachgeführt (Kamera leicht verschoben)';
+  const unsicher = K.quelle === 'abgeleitet';    // nur umgerechnet, nicht am Bild geprüft
+  if (!r.ok && !r.ohne) {
+    // Das Board sieht ganz anders aus als beim Kalibrieren
+    if (ziel === 'spiel') {
+      stoppen(); E.imSpiel = false; sichern(); A.render();
+      if (await A.frage('Die Kamera findet das Board nicht an der kalibrierten Stelle (Kamera verschoben oder gedreht?). Jetzt im Kamera-Test neu kalibrieren?', 'Kalibrieren')) A.zeige('kamera');
+      return;
+    }
+    K.modus = 'kalibrieren';
+    status('Das Board passt nicht zur Kalibrierung – bitte Punkte prüfen oder neu antippen');
+    zeigen();
+    return;
+  }
+  if (!unsicher && !E.vorlage) vorlageAufnehmen();
+  if (ziel === 'spiel') {
+    spielStarten();
+    if (unsicher) A.toast('Kalibrierung aus dem ' + (format === 'Hochformat' ? 'Querformat' : 'Hochformat') + ' umgerechnet. Wenn Treffer falsch erkannt werden: im Kamera-Test prüfen.');
+    if (meldung) status(meldung);
+  } else if (unsicher) {
+    K.modus = 'kalibrieren';
+    status('Kalibrierung aus dem ' + (format === 'Hochformat' ? 'Querformat' : 'Hochformat') + ' umgerechnet – passt das Gitter?');
+  } else {
+    testStarten();
+    if (meldung) status(meldung);
+  }
+  zeigen();
+}
+
+// Gespeicherte Kalibrierung für das aktuelle Bildformat; sonst aus der anderen Ausrichtung umrechnen
+function kalibLaden() {
+  const hier = ausrichtung(K.vw, K.vh), dort = hier === 'hoch' ? 'quer' : 'hoch';
+  const passt = k => k && k.punkte && k.punkte.length === 4 && (!K.hwZoom || Math.abs((k.hwZoom || 1) - E.zoom) < 0.05);
+  const k = E.kalibs[hier];
+  if (passt(k)) {
+    if (Math.abs(k.vw / k.vh - K.vw / K.vh) < 0.01) {
+      const f = K.vw / k.vw;
+      return { punkte: k.punkte.map(([x, y]) => [x * f, y * f]), quelle: k.quelle || 'hand' };
+    }
+    return { punkte: Ausrichten.umrechnen(k.punkte, k.vw, k.vh, K.vw, K.vh), quelle: 'abgeleitet' };
+  }
+  const o = E.kalibs[dort];
+  if (passt(o)) return { punkte: Ausrichten.umrechnen(o.punkte, o.vw, o.vh, K.vw, K.vh), quelle: 'abgeleitet' };
+  return null;
+}
+
+// Board-Bereich (mit Rand) als Graubild für das Nachführen
+function bildFuerAusrichten() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = 0; k < 48; k++) {
+    const a = k / 48 * 2 * Math.PI;
+    const [x, y] = Geo.anwenden(K.Hb2i, 270 * Math.cos(a), 270 * Math.sin(a));
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+  x1 = Math.min(K.vw, Math.ceil(x1)); y1 = Math.min(K.vh, Math.ceil(y1));
+  if (x1 - x0 < 40 || y1 - y0 < 40) { x0 = 0; y0 = 0; x1 = K.vw; y1 = K.vh; }
+  const w = x1 - x0, h = y1 - y0, s = Math.min(1, 800 / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(K.video, x0, y0, w, h, 0, 0, c.width, c.height);
+  return { g: Erkennung.grau(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height), w: c.width, h: c.height, x0, y0, s };
+}
+
+function vorlageLesen() {
+  try {
+    const v = Uint8Array.from(atob(E.vorlage), ch => ch.charCodeAt(0));
+    return v.length === Ausrichten.RASTER.length / 2 ? v : null;
+  } catch (e) { return null; }
+}
+function vorlageAufnehmen() {
+  if (!K.Hb2i || K.punkte.length !== 4 || !K.vw) return;
+  const v = Ausrichten.vorlage(bildFuerAusrichten(), K.punkte);
+  let t = ''; for (let i = 0; i < v.length; i++) t += String.fromCharCode(v[i]);
+  E.vorlage = btoa(t); sichern();
+}
+
+// Kalibrierpunkte an das aktuelle Bild anpassen. { ok, bewegt } oder { ohne: true } ohne Vorlage
+function nachfuehren() {
+  const v = E.vorlage ? vorlageLesen() : null;
+  if (!v || K.punkte.length !== 4 || !K.Hb2i) return { ohne: true };
+  const r = Ausrichten.verfeinern(bildFuerAusrichten(), K.punkte, v);
+  K.guete = r.nachher;
+  if (!(r.nachher >= 0.45)) return { ok: false, guete: r.nachher };
+  const bewegt = Math.max(...r.punkte.map((p, i) => Math.hypot(p[0] - K.punkte[i][0], p[1] - K.punkte[i][1])));
+  K.punkte = r.punkte;
+  if (K.quelle === 'abgeleitet' || bewegt > 1.5) K.quelle = 'auto';
+  kalibrierungBerechnen(K.quelle);
+  return { ok: true, bewegt, guete: r.nachher };
+}
+
+// Handy gedreht (Bildformat hat sich geändert): alles für das neue Format neu einrichten
+async function gedreht() {
+  const ziel = K.modus === 'spiel' ? 'spiel' : 'test';
+  if (ziel === 'spiel') A.toast('Handy gedreht – Kalibrierung wird angepasst');
+  await einrichten(ziel);
 }
 
 // Kamera-Zoom setzen und prüfen, ob das Gerät ihn wirklich übernimmt (manche melden Zoom, setzen ihn aber nicht)
@@ -312,7 +435,10 @@ function arbeitSetzen() {
 // Arbeitsbild-Koordinaten <-> Videokoordinaten
 const zuVideo = (x, y) => [K.arb.x + x / K.s, K.arb.y + y / K.s];
 
-function kalibrierungBerechnen() {
+// quelle: 'hand' (angetippt), 'auto' (automatisch nachgeführt), 'abgeleitet' (nur umgerechnet).
+// Ohne Angabe: der Nutzer hat die Punkte gerade geändert.
+function kalibrierungBerechnen(quelle) {
+  const vonHand = !quelle;
   K.Hi2b = K.Hb2i = K.kam = K.linien = null;
   if (K.punkte.length === 4) {
     K.Hi2b = Geo.homographie(K.punkte, Geo.KALIB.map(p => [p.x, p.y]));
@@ -320,7 +446,13 @@ function kalibrierungBerechnen() {
       K.Hb2i = Geo.invers(K.Hi2b);
       K.kam = Geo.kamera(K.Hb2i, K.vw, K.vh);
       K.linien = Geo.drahtLinien().map(l => l.map(([x, y]) => Geo.anwenden(K.Hb2i, x, y)));
-      E.kalib = { vw: K.vw, vh: K.vh, punkte: K.punkte, hwZoom: K.hwZoom ? E.zoom : 1 };
+      const hier = ausrichtung(K.vw, K.vh);
+      if (vonHand) {
+        K.quelle = 'hand';
+        E.vorlage = null;                                   // wird nach dem Bestätigen neu aufgenommen
+        delete E.kalibs[hier === 'hoch' ? 'quer' : 'hoch'];  // die andere Ausrichtung wird daraus neu berechnet
+      }
+      E.kalibs[hier] = { vw: K.vw, vh: K.vh, punkte: K.punkte, hwZoom: K.hwZoom ? E.zoom : 1, quelle: K.quelle };
       sichern();
     }
   }
@@ -351,6 +483,7 @@ const optionen = () => ({ schwelle: E.schwelle, roi: K.roi, richtung: K.kam ? (x
 
 // Läuft ca. 9× pro Sekunde: Bewegung beobachten; wenn es wieder ruhig ist, auswerten
 function schritt() {
+  if (K.stream && K.vw && !K.dreht && K.video.videoWidth && (K.video.videoWidth !== K.vw || K.video.videoHeight !== K.vh)) { gedreht(); return; }
   if (!K.video || K.video.readyState < 2 || (K.modus !== 'test' && K.modus !== 'spiel') || !K.roi) return;
   const cur = bild();
   if (!K.prev) { K.prev = K.ref = K.leer = cur; return; }
@@ -661,7 +794,12 @@ Object.assign(A.AKTION, {
   kamZoomSchritt: v => zoomSetzen(E.zoom + Number(v) * (K.hwZoom ? Math.max(K.hwZoom.step || 0.1, (K.hwZoom.max - K.hwZoom.min) / 20) : 0.25)),
   kamPunktWeg: () => { K.punkte.pop(); kalibrierungBerechnen(); panel(); },
   kamNeuKalib: () => { K.punkte = []; kalibrierungBerechnen(); panel(); },
-  kamTesten: () => { if (K.punkte.length === 4 && K.Hi2b) { testStarten(); panel(); } },
+  kamTesten: () => {
+    if (K.punkte.length !== 4 || !K.Hi2b) return;
+    if (K.quelle !== 'hand') { K.quelle = 'hand'; kalibrierungBerechnen('hand'); }   // vom Nutzer bestätigt
+    if (!E.vorlage) vorlageAufnehmen();
+    testStarten(); panel();
+  },
   kamKalib: () => { K.modus = 'kalibrieren'; K.imBoard = []; K.korrektur = null; status('Kalibrieren'); panel(); },
   kamRichtig: () => { const d = K.imBoard[K.imBoard.length - 1]; if (!d || d.bewertung) return; d.bewertung = 'richtig'; E.zaehler.richtig++; sichern(); panel(); },
   kamFalsch: () => { K.korrektur = true; K.korrMult = 1; panel(); },
@@ -669,7 +807,7 @@ Object.assign(A.AKTION, {
   kamKorrAbbr: () => { K.korrektur = null; korrekturSchliessen(); panel(); },
   kamSpiel: async () => {
     if (E.imSpiel) { E.imSpiel = false; sichern(); stoppen(); A.render(); return; }
-    if (!E.kalib) {
+    if (!hatKalib()) {
       if (await A.frage('Die Kamera ist noch nicht eingerichtet. Jetzt im Kamera-Test Zoom und Kalibrierung einstellen? Danach kommst du mit „Zurück“ wieder ins Spiel.', 'Einrichten')) A.zeige('kamera');
       return;
     }
@@ -710,7 +848,7 @@ Object.assign(A.AKTION, {
 });
 
 document.addEventListener('change', e => {
-  if (e.target.id === 'kamGeraet') { E.geraet = e.target.value; E.kalib = null; sichern(); stoppen(); starten('test'); return; }
+  if (e.target.id === 'kamGeraet') { E.geraet = e.target.value; E.kalibs = {}; E.vorlage = null; sichern(); stoppen(); starten('test'); return; }
   const k = e.target.dataset.ke;
   if (!k || k === 'zoom') return;
   E[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);

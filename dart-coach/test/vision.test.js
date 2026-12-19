@@ -103,5 +103,64 @@ test('Zweiter Dart neben dem ersten wird einzeln erkannt', () => {
   assert.strictEqual(Dart.kurz(Geo.feld(bx, by).dart), 'T1');
 });
 
+// ---------- Kalibrierung automatisch nachführen ----------
+const { Ausrichten } = DC;
+const bildVon = g => ({ g, w: W, h: H, x0: 0, y0: 0, s: 1 });
+const punkteVon = K => Geo.KALIB.map(p => Geo.anwenden(K.Hb2i, p.x, p.y));
+// Abweichung zweier Kalibrierungen: wie weit liegen Board-Punkte im Bild auseinander (max, Pixel)
+function abweichung(punkte, K) {
+  const H1 = Geo.homographie(Geo.KALIB.map(p => [p.x, p.y]), punkte);
+  let m = 0;
+  for (let r = 20; r <= 170; r += 30) for (let a = 0; a < 360; a += 20) {
+    const x = r * Math.cos(a * Math.PI / 180), y = r * Math.sin(a * Math.PI / 180);
+    const [u, v] = Geo.anwenden(H1, x, y), [u2, v2] = Geo.anwenden(K.Hb2i, x, y);
+    m = Math.max(m, Math.hypot(u - u2, v - v2));
+  }
+  return m;
+}
+const VORLAGE = Ausrichten.vorlage(bildVon(leer), punkteVon(K));
+
+test('Nachführen: Handy etwas verschoben, anderes Licht, Dart im Board', () => {
+  const K2 = kameraBauen([150, -250, 470]);
+  const bild = boardBild(K2);
+  for (let i = 0; i < bild.length; i++) bild[i] = Math.min(255, Math.round(bild[i] * 0.75 + 30));   // dunkler, flacher
+  dartZeichnen(bild, K2, Geo.feldMitte({ s: 20, m: 3 }));
+  const start = punkteVon(K);
+  const vorher = abweichung(start, K2);
+  const t0 = Date.now();
+  const r = Ausrichten.verfeinern(bildVon(bild), start, VORLAGE);
+  const nachher = abweichung(r.punkte, K2);
+  console.log(`   Nachführen: ${vorher.toFixed(1)} px -> ${nachher.toFixed(2)} px daneben, Güte ${r.vorher.toFixed(2)} -> ${r.nachher.toFixed(2)}, ${Date.now() - t0} ms`);
+  assert.ok(vorher > 15, 'Ausgangslage muss deutlich daneben sein (' + vorher + ')');
+  assert.ok(nachher < 1.5, 'danach höchstens 1,5 px daneben (' + nachher + ')');
+  assert.ok(r.nachher > 0.6);
+});
+
+test('Nachführen: Bild gedreht und verschoben (Handy in der Halterung gedreht)', () => {
+  const K2 = kameraBauen([90, -300, 430]);
+  const bild = boardBild(K2);
+  // Startpunkte: 4° verdreht und 40 px verschoben, wie nach dem Umrechnen auf das andere Format
+  const c = [W / 2, H / 2], a = 4 * Math.PI / 180;
+  const start = punkteVon(K2).map(([x, y]) => [c[0] + Math.cos(a) * (x - c[0]) - Math.sin(a) * (y - c[1]) + 40, c[1] + Math.sin(a) * (x - c[0]) + Math.cos(a) * (y - c[1]) - 25]);
+  const r = Ausrichten.verfeinern(bildVon(bild), start, VORLAGE);
+  const nachher = abweichung(r.punkte, K2);
+  console.log(`   Gedreht: ${abweichung(start, K2).toFixed(1)} px -> ${nachher.toFixed(2)} px daneben`);
+  assert.ok(nachher < 1.5, 'danach höchstens 1,5 px daneben (' + nachher + ')');
+});
+
+test('Nachführen erkennt, wenn gar kein Board im Bild ist', () => {
+  const bild = new Uint8Array(W * H);
+  for (let i = 0; i < bild.length; i++) bild[i] = Math.round(zufall() * 255);
+  const r = Ausrichten.verfeinern(bildVon(bild), punkteVon(K), VORLAGE);
+  assert.ok(r.nachher < 0.3, 'Güte niedrig (' + r.nachher + ')');
+});
+
+test('Umrechnen Hoch- auf Querformat: Abstand zur Bildmitte bleibt', () => {
+  const p = Ausrichten.umrechnen([[540, 960], [640, 900]], 1080, 1920, 1920, 1080);
+  assert.strictEqual(JSON.stringify(p), JSON.stringify([[960, 540], [1060, 480]]));
+  const q = Ausrichten.umrechnen([[540, 960]], 720, 1280, 1920, 1080);   // andere Auflösung
+  assert.strictEqual(JSON.stringify(q), JSON.stringify([[960 + (540 - 360) * 1.5, 540 + (960 - 640) * 1.5]]));
+});
+
 console.log((n - fehler) + ' von ' + n + ' Tests bestanden');
 process.exit(fehler ? 1 : 0);

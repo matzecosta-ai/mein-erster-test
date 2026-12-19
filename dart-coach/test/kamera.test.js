@@ -162,7 +162,40 @@ fs.writeFileSync(datei, Buffer.concat(teile));
   await seite3.click('[data-a="kamSpiel"]');
   assert.strictEqual(await seite3.evaluate(() => window.__kamera.stream), null);
 
-  assert.deepStrictEqual(fehler, []);
   await browser.close();
+
+  // Kalibriert im Querformat, jetzt hochkant: Kalibrierung wird umgerechnet und am Bild nachgeführt
+  const hochW = 480, hochH = 640;
+  const versatz = [22, -15];
+  const hoch = boardBild(K, hochW, hochH, versatz);
+  const datei2 = path.join(os.tmpdir(), 'dart-coach-hoch.y4m');
+  const uv2 = Buffer.alloc((hochW / 2) * (hochH / 2) * 2, 128);
+  const teile2 = [Buffer.from(`YUV4MPEG2 W${hochW} H${hochH} F10:1 Ip A1:1 C420jpeg\n`)];
+  for (let k = 0; k < 20; k++) teile2.push(Buffer.from('FRAME\n'), Buffer.from(hoch), uv2);
+  fs.writeFileSync(datei2, Buffer.concat(teile2));
+  const browser2 = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + datei2] });
+  const seite4 = await browser2.newPage({ viewport: { width: 390, height: 844 } });
+  seite4.on('pageerror', e => fehler.push(e.message));
+  // Vorlage des leeren Boards, wie sie die App beim Kalibrieren im Querformat aufnimmt
+  const { Ausrichten } = DC;
+  const vorlage = Buffer.from(Ausrichten.vorlage({ g: leer, w: W, h: H, x0: 0, y0: 0, s: 1 }, punkte)).toString('base64');
+  await seite4.addInitScript(a => localStorage.setItem('dartcoach.v1.kamera', JSON.stringify({ kalibs: { quer: { vw: 640, vh: 480, punkte: a.punkte, quelle: 'hand' } }, vorlage: a.vorlage, ansage: false })), { punkte, vorlage });
+  await seite4.goto('file://' + path.join(__dirname, '../web/index.html'));
+  await seite4.click('[data-a="zu"][data-v="kamera"]');
+  await seite4.click('[data-a="kamStart"]');
+  await seite4.waitForFunction(() => window.__kamera.modus === 'test', null, { timeout: 15000 });
+  const k4 = await seite4.evaluate(() => ({ vw: window.__kamera.vw, vh: window.__kamera.vh, punkte: window.__kamera.punkte, quelle: window.__kamera.quelle, kalibs: Object.keys(window.__kameraEinst.kalibs) }));
+  assert.deepStrictEqual([k4.vw, k4.vh], [hochW, hochH], 'Hochformat-Bild');
+  assert.strictEqual(k4.quelle, 'auto');
+  assert.deepStrictEqual(k4.kalibs.sort(), ['hoch', 'quer']);
+  // Soll: dieselben Board-Punkte, um den Unterschied der Bildmitten und den Versatz verschoben
+  const soll = punkte.map(([x, y]) => [x - (W - hochW) / 2 + versatz[0], y - (H - hochH) / 2 + versatz[1]]);
+  const abw = Math.max(...k4.punkte.map((p, i) => Math.hypot(p[0] - soll[i][0], p[1] - soll[i][1])));
+  console.log('   Hochformat: Kalibrierung ' + abw.toFixed(2) + ' px daneben, ' + await seite4.textContent('#kamStatus'));
+  assert.ok(abw < 1.5, 'Kalibrierung im Hochformat passt (' + abw + ' px)');
+  if (bilder) await seite4.screenshot({ path: path.join(bilder, 'kamera-hochformat.png') });
+  await browser2.close();
+
+  assert.deepStrictEqual(fehler, []);
   console.log('Kamera-Test bestanden');
 })().catch(e => { console.error('Kamera-Test fehlgeschlagen:', e.message); process.exit(1); });
