@@ -62,7 +62,14 @@ function vorlage(bild, punkte) {
 }
 const grobeVorlage = v => Float32Array.from(GROB_IDX, i => v[i]);
 
-function guete(bild, punkte, v) { return korrelation(v, abtasten(bild, punkte, FEIN)); }
+// Mehrere Kanäle (z. B. Helligkeit und Rot-Grün): bild und v dürfen Listen sein, die Güte ist der Mittelwert
+const liste = x => Array.isArray(x) ? x : [x];
+function mehrfach(bilder, vs, punkte, raster) {
+  let summe = 0;
+  for (let c = 0; c < bilder.length; c++) summe += korrelation(vs[c], abtasten(bilder[c], punkte, raster));
+  return summe / bilder.length;
+}
+function guete(bild, punkte, v) { return mehrfach(liste(bild), liste(v), punkte, FEIN); }
 
 // Einfache Bergsteiger-Suche: jeden Parameter in ± Schrittweite probieren, Schritt halbieren
 function klettern(p, schritt, minSchritt, bewerte) {
@@ -84,21 +91,22 @@ function klettern(p, schritt, minSchritt, bewerte) {
 }
 
 // Kalibrierpunkte an das aktuelle Bild anpassen. Gibt { punkte, vorher, nachher } zurück.
-function verfeinern(bild, punkte, v) {
-  const vg = grobeVorlage(v);
+function verfeinern(bild, punkte, v, opt) {
+  const bilder = liste(bild), vs = liste(v), vg = vs.map(grobeVorlage);
+  const suche = opt && opt.suche !== undefined ? opt.suche : 6;
   const cx = punkte.reduce((a, p) => a + p[0], 0) / 4, cy = punkte.reduce((a, p) => a + p[1], 0) / 4;
   const R = punkte.reduce((a, p) => a + Math.hypot(p[0] - cx, p[1] - cy), 0) / 4;   // Board-Radius in Pixeln
-  const vorher = guete(bild, punkte, v);
+  const vorher = mehrfach(bilder, vs, punkte, FEIN);
   // Verschieben, drehen, skalieren um die Mitte
   const aehnlich = q => punkte.map(([x, y]) => {
     const c = Math.cos(q[2]) * q[3], s = Math.sin(q[2]) * q[3], dx = x - cx, dy = y - cy;
     return [cx + c * dx - s * dy + q[0], cy + s * dx + c * dy + q[1]];
   });
-  const grob = q => korrelation(vg, abtasten(bild, aehnlich(q), GROB));
+  const grob = q => mehrfach(bilder, vg, aehnlich(q), GROB);
   // 1. Grobe Suche nach der Verschiebung (bis 30 % des Board-Radius)
   let best = { q: [0, 0, 0, 1], w: grob([0, 0, 0, 1]) };
   const st = R * 0.05;
-  for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+  for (let dy = -suche; dy <= suche; dy++) for (let dx = -suche; dx <= suche; dx++) {
     const q = [dx * st, dy * st, 0, 1], w = grob(q);
     if (w > best.w) best = { q, w };
   }
@@ -106,7 +114,7 @@ function verfeinern(bild, punkte, v) {
   const a = klettern(best.q, [st / 2, st / 2, 0.03, 0.03], [0.2, 0.2, 0.0005, 0.0005], grob);
   // 3. Jeden der vier Punkte einzeln (erfasst auch geänderte Perspektive)
   const start = aehnlich(a.p).flat();
-  const fein = q => korrelation(v, abtasten(bild, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]], FEIN));
+  const fein = q => mehrfach(bilder, vs, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]], FEIN);
   const b = klettern(start, new Array(8).fill(Math.max(1, R * 0.02)), new Array(8).fill(0.2), fein);
   const neu = [[b.p[0], b.p[1]], [b.p[2], b.p[3]], [b.p[4], b.p[5]], [b.p[6], b.p[7]]];
   return { punkte: neu, vorher, nachher: b.best };

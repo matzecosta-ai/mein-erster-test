@@ -5,7 +5,7 @@
 'use strict';
 const assert = require('assert');
 
-const { DC, W, H, F, zufall, kameraBauen, boardBild, dartZeichnen, kopie, roiFuer } = require('./kunstbild');
+const { DC, W, H, F, zufall, kameraBauen, boardBild, boardBildFarbe, rgba, dartZeichnen, kopie, roiFuer } = require('./kunstbild');
 const { Geo, Erkennung, Dart } = DC;
 
 let n = 0, fehler = 0;
@@ -160,6 +160,36 @@ test('Umrechnen Hoch- auf Querformat: Abstand zur Bildmitte bleibt', () => {
   assert.strictEqual(JSON.stringify(p), JSON.stringify([[960, 540], [1060, 480]]));
   const q = Ausrichten.umrechnen([[540, 960]], 720, 1280, 1920, 1080);   // andere Auflösung
   assert.strictEqual(JSON.stringify(q), JSON.stringify([[960 + (540 - 360) * 1.5, 540 + (960 - 640) * 1.5]]));
+});
+
+// ---------- Board automatisch finden ----------
+function findeTest(name, K, w, h, opt, soll) {
+  test('Board finden: ' + name, () => {
+    const bild = rgba(boardBildFarbe(K, w, h, opt));
+    const t0 = Date.now();
+    const r = DC.Finden.suchen(bild, w, h);
+    assert.ok(r, 'nichts gefunden');
+    // Soll-Kalibrierung im Format w×h (Bildmitte und Versatz berücksichtigt)
+    const v = (opt && opt.versatz) || [0, 0];
+    const dx = -(W - w) / 2 + v[0], dy = -(H - h) / 2 + v[1];
+    const Ks = { Hb2i: Geo.homographie(Geo.KALIB.map(p => [p.x, p.y]), Geo.KALIB.map(p => { const [x, y] = Geo.anwenden(K.Hb2i, p.x, p.y); return [x + dx, y + dy]; })) };
+    const abw = abweichung(r.punkte, Ks);
+    console.log(`   Finden ${name}: ${abw.toFixed(2)} px daneben, Güte ${r.guete.toFixed(2)}, ${Date.now() - t0} ms`);
+    assert.ok(abw < 1.5, 'Abweichung ' + abw.toFixed(2) + ' px');
+    assert.ok(r.guete > 0.6, 'Güte ' + r.guete);
+  });
+}
+findeTest('Kamera oben, quer', kameraBauen([90, -300, 430]), W, H);
+findeTest('Kamera seitlich', kameraBauen([-260, -120, 420]), W, H);
+findeTest('hochkant, Linse versetzt', kameraBauen([90, -300, 430]), 480, 640, { versatz: [22, -15] });
+findeTest('dunkel, rote Fläche an der Wand', kameraBauen([60, -250, 520]), W, H, { licht: 0.55, stoerung: [10, 10, 90, 140] });
+findeTest('Board klein im Bild', kameraBauen([70, -280, 900]), W, H);
+
+test('Board finden: kein Board im Bild', () => {
+  const bild = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < bild.length; i++) bild[i] = (i % 4 === 3) ? 255 : Math.round(zufall() * 255);
+  const r = DC.Finden.suchen(bild, W, H);
+  assert.ok(!r || r.guete < 0.4, 'darf nichts Brauchbares finden (' + (r && r.guete) + ')');
 });
 
 console.log((n - fehler) + ' von ' + n + ' Tests bestanden');

@@ -34,13 +34,17 @@ Feineinstellung: Empfindlichkeit, Unterschiede rot anzeigen (was die Kamera als 
 
 Mit künstlichen 3D-Bildern (echte Dart-Maße, Kamera über bzw. neben dem Board) erkennt die App 97–100 % der Darts, die Spitze liegt im Schnitt 1–1,5 Pixel daneben. Echte Fotos sind schwieriger (Schatten, Glanz, Belichtung, Darts verdecken sich). Wie gut es wirklich klappt, zeigt erst der Test an deinem Board.
 
+### Board automatisch finden
+
+Antippen ist nicht nötig: Kamera aufs Board richten (hoch oder quer), die App sucht es selbst (`web/vision/finden.js`). Doppel-, Triple-Ring und Bull sind rot/grün; die größten rot/grünen Flächen ergeben eine Ellipse (Lage, Größe, Neigung). Die Drehung folgt aus dem Rot-Grün-Wechsel der Segmente (die 20 ist rot und liegt oben). Danach wird ein künstliches Board (Helligkeit und Rot-Grün an rund 6500 Punkten) genau auf das Bild gelegt, das gleicht auch die Perspektive aus. In Tests mit künstlichen Bildern liegt das Gitter danach unter 1 Pixel genau. „Punkte selbst setzen“ bleibt als Notlösung.
+
 ### Hoch- und Querformat
 
 Die Kalibrierung wird je Ausrichtung gespeichert. Gibt es für die aktuelle Haltung noch keine, rechnet die App sie aus der anderen um (das Bild dreht sich um die Bildmitte). Beim Kalibrieren merkt sie sich außerdem, wie das leere Board aussieht (in Board-Koordinaten, also unabhängig von Format und Zoom). Bei jedem Kamerastart und nach dem Drehen schiebt sie die vier Kalibrierpunkte so, dass das Bild wieder genau dazu passt (`web/vision/ausrichten.js`). Das gleicht auch aus, dass die Linse nicht im Drehpunkt der Halterung sitzt, und kleine Verschiebungen des Handys. Findet sie das Board nicht wieder, bittet sie um neues Kalibrieren.
 
 ### Kamera im Spiel
 
-Voraussetzung ist eine Kalibrierung im Kamera-Test (Handy danach nicht mehr bewegen). Im Spiel auf 📷 tippen, mit **leerem** Board. Die Zahlentastatur ist dann eingeklappt („⌨ Eingabe“ klappt sie auf), z. B. für Darts, die herausgefallen sind. Korrekturen werden gezählt (Quote im Kamera-Test) und mit Position gespeichert, damit die Erkennung später daraus lernen kann.
+Im Spiel auf 📷 tippen, mit **leerem** Board. Gibt es noch keine Kalibrierung, sucht die App das Board selbst. Die Zahlentastatur ist dann eingeklappt („⌨ Eingabe“ klappt sie auf), z. B. für Darts, die herausgefallen sind. Korrekturen werden gezählt (Quote im Kamera-Test) und mit Position gespeichert, damit die Erkennung später daraus lernen kann.
 
 ## Installieren
 
@@ -61,7 +65,7 @@ web/logik/      Spielregeln, reines JavaScript ohne Oberfläche (getestet)
   statistik.js    Auswertung über alle Spiele
 web/app.js      Oberfläche; wirf(dart, quelle) ist die zentrale Eingabe für Touch, Sprache und später Kamera
 web/board.js    Dartboard als SVG (Heatmap)
-web/vision/     Kamera: geometrie.js (Homographie, Feld aus Punkt, Kamera-Lage), erkennung.js (Dart finden), ausrichten.js (Kalibrierung nachführen)
+web/vision/     Kamera: geometrie.js (Homographie, Feld aus Punkt, Kamera-Lage), erkennung.js (Dart finden), ausrichten.js (Kalibrierung nachführen), finden.js (Board automatisch finden)
 web/kamera.js   Kamera: Test (Kalibrieren, Erkennen, Bewerten) und Kamera im Spiel
 web/sprache.js  Sprachausgabe/-eingabe (Browser oder Android-Brücke)
 android/        WebView-Hülle mit Brücke für deutsche Sprachausgabe, Spracheingabe und Teilen
@@ -74,6 +78,7 @@ Jeder Dart kann neben Segment und Faktor auch eine Quelle (`q`) und Koordinaten 
 - Logik-Tests: `node test/logik.test.js` (X01 inkl. Bust/Double-In/Legs/Undo, alle Checkout-Wege 2–170, Cricket, Training, Spracheingabe, Ansagen, Statistik)
 - Oberflächen-Test mit Playwright: `node test/ui.test.js [ordner-für-screenshots]`
 - Kamera-Erkennung mit künstlichen 3D-Bildern: `node test/vision.test.js`
+- Automatische Board-Suche in der App mit künstlicher Farbkamera: `node test/finden.test.js [ordner]`
 - Kamera-Test der App mit künstlicher Kamera (erzeugt ein Video und spielt es Chromium als Kamera vor): `node test/kamera.test.js [ordner]`
 - APK bauen (JDK 17+ und Android SDK): `cd android && ./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
 

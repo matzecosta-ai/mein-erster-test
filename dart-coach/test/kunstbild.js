@@ -6,7 +6,7 @@ const vm = require('vm');
 
 const ctx = {}; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['logik/basis', 'vision/geometrie', 'vision/erkennung', 'vision/ausrichten']) {
+for (const f of ['logik/basis', 'vision/geometrie', 'vision/erkennung', 'vision/ausrichten', 'vision/finden']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../web', f + '.js'), 'utf8'), ctx, { filename: f });
 }
 const { Geo } = ctx.DC;
@@ -89,4 +89,51 @@ function dartZeichnen(g, K, tipMm) {
 const kopie = g => new Uint8Array(g);
 function roiFuer(K) { const r = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [bx, by] = Geo.anwenden(K.Hi2b, x, y); if (Math.hypot(bx, by) < 260) r[y * W + x] = 1; } return r; }
 
-module.exports = { DC: ctx.DC, W, H, F, zufall, kameraBauen, boardBild, linie, dartZeichnen, kopie, roiFuer };
+// Farbiges Board (RGB, 3 Byte je Pixel) für die automatische Suche.
+// opt: { versatz, licht (Helligkeit 0–1+), wand (RGB), stoerung (rotes Rechteck [x, y, b, h] im Bild) }
+function boardBildFarbe(K, w = W, h = H, opt = {}) {
+  const versatz = opt.versatz || [0, 0], licht = opt.licht || 1, wand = opt.wand || [140, 132, 120];
+  const g = new Uint8Array(w * h * 3);
+  const ox = (W - w) / 2 - versatz[0], oy = (H - h) / 2 - versatz[1];
+  const FARBE = { schwarz: [28, 28, 30], hell: [226, 214, 178], rot: [196, 38, 44], gruen: [28, 128, 72], draht: [190, 190, 190], rand: [22, 22, 24] };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [bx, by] = Geo.anwenden(K.Hi2b, x + ox, y + oy);
+    const f = Geo.feld(bx, by);
+    let c;
+    if (f.r > 225) c = wand;
+    else if (f.r > 170) c = FARBE.rand;
+    else {
+      const gerade = Geo.REIHE.indexOf(f.dart.s) % 2 === 0;
+      if (f.dart.s === 25) c = f.dart.m === 2 ? FARBE.rot : FARBE.gruen;
+      else if (f.dart.m === 1) c = gerade ? FARBE.schwarz : FARBE.hell;
+      else c = gerade ? FARBE.rot : FARBE.gruen;
+      if (f.draht < 0.6) c = FARBE.draht;
+    }
+    if (opt.stoerung) { const [sx, sy, sw, sh] = opt.stoerung; if (x >= sx && x < sx + sw && y >= sy && y < sy + sh) c = [210, 30, 30]; }
+    const k = (y * w + x) * 3;
+    for (let i = 0; i < 3; i++) g[k + i] = Math.max(0, Math.min(255, Math.round(c[i] * licht + (zufall() - 0.5) * 10)));
+  }
+  return g;
+}
+// RGB -> RGBA (wie getImageData)
+function rgba(rgb) {
+  const out = new Uint8ClampedArray(rgb.length / 3 * 4);
+  for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) { out[j] = rgb[i]; out[j + 1] = rgb[i + 1]; out[j + 2] = rgb[i + 2]; out[j + 3] = 255; }
+  return out;
+}
+// RGB -> YUV 4:2:0 (ein Bild für ein y4m-Video)
+function yuv(rgb, w, h) {
+  const Y = Buffer.alloc(w * h), U = Buffer.alloc(w * h / 4), V = Buffer.alloc(w * h / 4);
+  for (let i = 0; i < w * h; i++) Y[i] = Math.round(0.299 * rgb[3 * i] + 0.587 * rgb[3 * i + 1] + 0.114 * rgb[3 * i + 2]);
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+    let r = 0, g = 0, b = 0;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((y + dy) * w + x + dx) * 3; r += rgb[k]; g += rgb[k + 1]; b += rgb[k + 2]; }
+    r /= 4; g /= 4; b /= 4;
+    const j = (y / 2) * (w / 2) + x / 2;
+    U[j] = Math.max(0, Math.min(255, Math.round(128 - 0.169 * r - 0.331 * g + 0.5 * b)));
+    V[j] = Math.max(0, Math.min(255, Math.round(128 + 0.5 * r - 0.419 * g - 0.081 * b)));
+  }
+  return Buffer.concat([Y, U, V]);
+}
+
+module.exports = { DC: ctx.DC, W, H, F, zufall, kameraBauen, boardBild, boardBildFarbe, rgba, yuv, linie, dartZeichnen, kopie, roiFuer };

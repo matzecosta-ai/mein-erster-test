@@ -624,7 +624,7 @@ ANSICHTEN.einstellungen = () => {
     <p style="color:var(--leise);margin:0 2px 10px">Alles wird nur auf diesem Gerät gespeichert. Mit der Sicherung kannst du Spieler und Statistik auf ein anderes Gerät übertragen.</p>
     <div class="kacheln"><button class="knopf" data-a="export">⬆️ Sicherung erstellen</button><button class="knopf" data-a="import">⬇️ Sicherung laden</button></div>
     <button class="knopf rot breit" data-a="allesLoeschen">Alle Daten löschen</button>
-    <p style="color:var(--leise);text-align:center;font-size:.8rem;margin-top:24px">Dart-Coach · Version 0.6 · Kamera im Spiel (Beta)</p>
+    <p style="color:var(--leise);text-align:center;font-size:.8rem;margin-top:24px">Dart-Coach · Version 0.7 · Kamera im Spiel (Beta)</p>
   </div>`;
 };
 
