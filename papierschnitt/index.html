@@ -77,7 +77,7 @@ mark{background:var(--sky);color:#000;border-radius:2px}
 #head{position:absolute;top:3px;width:3px;height:20px;margin-left:-1px;background:#fff;border-radius:2px}
 #ctl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:0 10px 8px;flex:none}
 #ctl .big{font-size:18px;font-weight:600;margin:0 8px 0 4px}
-#grp{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end}#io{font-size:13px;color:var(--dim);margin-right:6px}
+#spd{font-size:13px;font-weight:600;color:var(--sky);min-width:52px}#rv.on{background:#fff;color:#000}#grp{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end}#io{font-size:13px;color:var(--dim);margin-right:6px}
 
 #tr{padding:2px 16px 60px;font-size:17px;line-height:1.65}
 .s{display:grid;grid-template-columns:112px 1fr;gap:2px 14px;padding:7px 0;max-width:820px}
@@ -180,8 +180,8 @@ main[data-tab="0"] .col:nth-of-type(1),main[data-tab="1"] .col:nth-of-type(2),ma
   <div class="pane" id="p-play"><h2><span id="ptitle"></span><span class="r"></span></h2>
    <div id="screen"><div id="pic"></div><div id="sub"></div><div id="burn" class="tc"></div><div id="over"></div></div>
    <div id="scrub" role="slider" tabindex="0" aria-label="Position im Clip"><div id="rng"></div><div id="head"></div></div>
-   <div id="ctl"><button class="ic" id="back" title="Zurück 5 Sekunden" aria-label="5 Sekunden zurück"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14L3 12zM21 5v14l-9-7z"/></svg></button><button class="ic" id="pp" title="Abspielen (Leertaste)" aria-label="Abspielen oder Pause"></button>
-   <span class="tc big" id="tc"></span><button class="line" id="bi" title="Taste I">In</button><button class="line" id="bo" title="Taste O">Out</button><span id="grp"><span id="io" class="tc"></span><button class="line" id="as">Als Situation</button><button class="solid" id="ao">Als O-Ton</button></span></div></div>
+   <div id="ctl"><button class="ic" id="rv" title="Rückwärts abspielen (J)" aria-label="Rückwärts abspielen"><svg class="i" viewBox="0 0 24 24"><path d="M17 4v16L4 12z" fill="currentColor"/></svg></button><button class="ic" id="fb" title="Ein Bild zurück (Pfeil links), halten zum Weiterlaufen" aria-label="Ein Bild zurück"><svg class="i" viewBox="0 0 24 24"><path d="m13 6-6 6 6 6M18 5v14"/></svg></button><button class="ic" id="pp" title="Abspielen (Leertaste)" aria-label="Abspielen oder Pause"></button><button class="ic" id="ff" title="Ein Bild vor (Pfeil rechts), halten zum Weiterlaufen" aria-label="Ein Bild vor"><svg class="i" viewBox="0 0 24 24"><path d="m11 6 6 6-6 6M6 5v14"/></svg></button>
+   <span class="tc big" id="tc"></span><span id="spd" class="tc" role="status"></span><button class="line" id="bi" title="Taste I">In</button><button class="line" id="bo" title="Taste O">Out</button><span id="grp"><span id="io" class="tc"></span><button class="line" id="as">Als Situation</button><button class="solid" id="ao">Als O-Ton</button></span></div></div>
   <div class="sp h" data-s="m"></div>
   <div class="pane" id="p-tr"><h2>Transkript <span class="r"><button id="edit" aria-pressed="false">Korrigieren</button></span></h2><div class="body" id="trb"><div id="tr"></div></div></div>
  </section>
@@ -203,7 +203,7 @@ main[data-tab="0"] .col:nth-of-type(1),main[data-tab="1"] .col:nth-of-type(2),ma
 <dialog id="about">
  <svg viewBox="0 0 520 170" role="img" aria-label="Paper Orbit Studio"><path id="fly" d="M42 122C60 66 190 38 380 38" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><g id="pl" fill="#fff"><path d="M372 20 462 34 384 34zM376 44 462 34 396 56z"/></g><text x="62" y="128" fill="#fff" font-family="Archivo,Avenir Next,sans-serif" font-size="24" font-weight="600" textLength="396" style="font-stretch:125%">PAPER ORBIT <tspan font-weight="300">· STUDIO</tspan></text></svg>
  <h3>Papierschnitt</h3><p>Arbeitstitel. Klickbarer Entwurf für Ingest, Redaktion und Schnitt: Material, Personen und Bilder sind erfunden, der Player simuliert Video ohne Ton.</p>
- <p><a href="https://paperorbit.studio">paperorbit.studio</a></p><p>Leertaste spielt ab. J, K, L spulen und stoppen. I und O setzen In und Out. Pfeiltasten gehen einzelne Bilder weiter.</p>
+ <p><a href="https://paperorbit.studio">paperorbit.studio</a></p><p>Leertaste spielt ab und stoppt. L spielt vorwärts, J rückwärts, mehrfach drücken geht bis 8-fach, K stoppt. Pfeiltasten gehen ein Bild weiter, mit Umschalt zehn. K halten und J oder L tippen geht ebenfalls bildweise, das Mausrad über dem Bild auch. I und O setzen In und Out.</p>
  <div class="foot"><button class="line" id="reset">Entwurf zurücksetzen</button><button class="solid" data-close>Schließen</button></div></dialog>
 
 <script>
@@ -315,6 +315,7 @@ function draw(scroll){
  if(el!==lastW){lastW?.classList.remove('now');el?.classList.add('now');lastW=el}
  if(el&&(scroll||P.rate)&&!$('tr').contains(document.activeElement)){const r=el.getBoundingClientRect(),q=$('trb').getBoundingClientRect();if(r.top<q.top+10||r.bottom>q.bottom-30)$('trb').scrollTop+=r.top-q.top-q.height*.35}
  document.querySelectorAll('#tr .w').forEach(e=>{const[i,k]=e.dataset.w.split('.'),w=c.segs[i]?.words[k];e.classList.toggle('in',!!w&&a!=null&&z!=null&&w.a>=a-.03&&w.b<=z+.03)});
+ $('rv').classList.toggle('on',P.rate<0);const sp=PP.i>=0||!P.rate||P.rate===1?'':(P.rate<0?'Rück ':'Vor ')+Math.abs(P.rate)+'×';if($('spd').textContent!==sp)$('spd').textContent=sp;
  const ic=P.rate||PP.i>=0?PAUSE:PLAY;if(ic!==icon)$('pp').innerHTML=icon=ic;
  const tx=b&&b.type==='text';$('over').style.display=tx?'grid':'none';if(tx){const h='<div><small>Sprechertext</small>'+esc(b.text)+'</div>';if($('over').innerHTML!==h)$('over').innerHTML=h}
  $('run').textContent=PP.i>=0?'Stopp':'Plan abspielen';
@@ -328,9 +329,19 @@ function tick(n){const d=Math.min(.1,(n-last)/1000);last=n;
  draw();loop=P.rate||PP.i>=0?requestAnimationFrame(tick):0}
 const go=()=>{if(!loop){last=performance.now();loop=requestAnimationFrame(tick)}};
 const toggle=()=>{if(PP.i>=0||P.rate){PP.i=-1;P.rate=0;draw()}else{if(P.t>=cur().dur-.05)P.t=0;P.rate=1;go()}};
-const mark=k=>{P[k]=P.t;if(P.in!=null&&P.out!=null&&P.out<=P.in)P[k==='in'?'out':'in']=null;draw()};
-const nudge=d=>{PP.i=-1;P.rate=0;P.t=Math.max(0,Math.min(cur().dur,P.t+d));draw(true)};
-$('pp').onclick=$('screen').onclick=toggle;$('back').onclick=()=>nudge(-5);$('bi').onclick=()=>mark('in');$('bo').onclick=()=>mark('out');
+let wh=0;
+const halt=()=>{PP.i=-1;P.rate=0;draw()};
+/* J und L: erneut drücken verdoppelt bis 8-fach, Gegenrichtung beginnt wieder einfach */
+const shut=d=>{PP.i=-1;P.rate=P.rate*d>0?Math.max(-8,Math.min(8,P.rate*2)):d;go()};
+const frame=n=>{PP.i=-1;P.rate=0;P.t=Math.max(0,Math.min(Math.floor(cur().dur*FPS),fr(P.t)+n))/FPS;draw(true)};
+const mark=k=>{P[k]=P.t=fr(P.t)/FPS;if(P.in!=null&&P.out!=null&&P.out<=P.in)P[k==='in'?'out':'in']=null;draw()};
+$('pp').onclick=$('screen').onclick=toggle;$('rv').onclick=()=>P.rate<0?halt():shut(-1);
+/* Halten der Bildknöpfe lässt die Bilder weiterlaufen */
+[['fb',-1],['ff',1]].forEach(([id,d])=>{const b=$(id);let h=0,held=false;const end=()=>{clearTimeout(h);h=0};
+ b.onpointerdown=e=>{if(e.button)return;held=false;const rep=()=>{held=true;frame(d);h=setTimeout(rep,90)};h=setTimeout(rep,350)};
+ b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.oncontextmenu=e=>e.preventDefault();b.onclick=()=>{if(!held)frame(d);held=false}});
+$('screen').addEventListener('wheel',e=>{e.preventDefault();wh+=e.deltaY||e.deltaX;const n=Math.trunc(wh/40);if(n){wh-=n*40;frame(Math.max(-3,Math.min(3,n)))}},{passive:false});
+$('bi').onclick=()=>mark('in');$('bo').onclick=()=>mark('out');
 $('run').onclick=()=>{if(PP.i>=0){PP.i=-1;P.rate=0;draw();return}const i=S.plan.findIndex(b=>b.id===on);PP.i=Math.max(0,i);while(S.plan[PP.i]?.type==='mus')PP.i++;if(!S.plan[PP.i]){PP.i=-1;return toast('Im Plan gibt es ab hier nichts abzuspielen')}PP.t=0;sel(S.plan[PP.i].id,true);if(innerWidth<=940)tab(1);go()};
 {const s=$('scrub'),at=e=>{const r=s.getBoundingClientRect();PP.i=-1;P.rate=0;P.t=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*cur().dur;draw(true)};
 s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);at(e);s.onpointermove=at};s.onpointerup=s.onpointercancel=()=>s.onpointermove=null}
@@ -489,12 +500,13 @@ $('ecopy').onclick=async()=>{try{await navigator.clipboard.writeText($('etx').va
 /* ---------- Tasten ---------- */
 $('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo);
 const hist=()=>{$('undo').disabled=!undo.length;$('redo').disabled=!redo.length};
+let kd=false;addEventListener('keyup',e=>{if(e.key.toLowerCase()==='k')kd=false});addEventListener('blur',()=>kd=false);
 document.addEventListener('keydown',e=>{const t=e.target,ty=t.isContentEditable||/INPUT|TEXTAREA/.test(t.tagName);if(document.querySelector('dialog[open]'))return;
  if((e.ctrlKey||e.metaKey)&&!ty){const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();step(undo,redo)}else if(k==='y'||k==='z'){e.preventDefault();step(redo,undo)}return}
  if(ty||e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();
  if(e.key==='Escape')return unmax();
- if(k===' '&&t.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(k==='k'){PP.i=-1;P.rate=0;draw()}else if(k==='l'){PP.i=-1;P.rate=P.rate>0?Math.min(8,P.rate*2):1;go()}else if(k==='j'){PP.i=-1;P.rate=P.rate<0?Math.max(-8,P.rate*2):-1;go()}else if(k==='i')mark('in');else if(k==='o')mark('out');
- else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();nudge((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/FPS))}});
+ if(k===' '&&t.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(k==='k'){kd=true;halt()}else if(k==='l'||k==='j'){const d=k==='l'?1:-1;if(kd)frame(d);else if(!e.repeat)shut(d)}else if(k==='i')mark('in');else if(k==='o')mark('out');
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();frame((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?10:1))}});
 function all(){clipList();trans();planUI();find();hist();draw()}
 layout();tab(1);on=S.plan[4]?.id??null;all();draw(true);
 addEventListener('pagehide',save);

@@ -9,6 +9,7 @@ Rohmaterial sichten, transkribieren, durchsuchen und daraus einen Schnittplan mi
 - Eine Stelle ist immer Bandname + Timecode. Namen kommen von Kamera oder Ingest, das Programm prüft sie auf Dopplungen.
 - Originaldateien werden nie umbenannt.
 - Bausteine im Schnittplan: Sprechertext mit Bildhinweis, O-Ton, Situation, Musik.
+- Player: bildgenau vor und zurück, rückwärts abspielen, J/K/L bis 8-fach.
 - Übergabe an Avid, Premiere und Resolve. Word-Pläne lassen sich einlesen und ausgeben.
 
 ## Simuliert oder offen
