@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Papierschnitt Entwurf</title>
+<meta name="claude:search" content="Klickbarer Entwurf eines Programms für Filmredaktion und Schnitt von Paper Orbit Studio. Man sichtet Clips, springt per Klick ins Transkript zur Stelle im Player, korrigiert Text, sucht und schreibt einen Schnittplan mit Timecodes. Dunkle Oberfläche mit weißem Papier. Auch: Paper Edit, Papierschnitt, Transkript-Editor, Schnittplan mit EDL-Export.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--pane:#111214;--up:#1d1f22;--line:#2d3034;--ink:#f3f4f5;--dim:#a2a7ad;--sky:#86c5ff;--red:#ff7a66;
+--paper:#fff;--pink:#14161a;--pdim:#5c6269;--pline:#dcdfe3;--c-text:#14161a;--c-ot:#1264c8;--c-sit:#b23c17;--c-mus:#7a3fa8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,"Avenir Next","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:7px;padding:6px 10px;cursor:pointer;min-height:34px;white-space:nowrap}
+button:hover{background:var(--up)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+.solid{background:#fff;color:#000;font-weight:600}.solid:hover{background:#d5e9fb}
+.line{box-shadow:inset 0 0 0 1px var(--line)}
+.tc{font-variant-numeric:tabular-nums;white-space:nowrap}
+svg.i{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic{padding:6px 8px}
+
+header{display:flex;align-items:center;gap:6px 16px;padding:8px 14px;flex-wrap:wrap}
+#brand{display:flex;align-items:center;gap:10px;padding:4px 8px 4px 2px;text-align:left}
+#brand svg{width:58px;height:34px}
+#brand b{display:block;font-weight:700;font-stretch:118%;font-size:17px;line-height:1.15}
+#brand small{font-size:13px;color:var(--dim);line-height:1.2;display:block}
+#proj{color:var(--dim);border-left:1px solid var(--line);padding-left:16px;line-height:1.25}
+#proj b{display:block;color:var(--ink);font-weight:600}
+.seg-c{display:flex;background:var(--pane);border-radius:9px;padding:3px}
+.seg-c button[aria-pressed=true]{background:#fff;color:#000;font-weight:600}
+#acts{margin-left:auto;display:flex;gap:4px;align-items:center}
+
+main{flex:1;min-height:0;display:flex;position:relative;padding:0 8px 8px}
+.col{display:flex;flex-direction:column;flex:var(--g) 1 0}
+.pane{background:var(--pane);border-radius:10px;display:flex;flex-direction:column;flex:var(--g) 1 0;overflow:hidden;min-height:0}
+.pane.max{position:absolute;inset:0 8px 8px;z-index:5}
+.pane>h2{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;padding:5px 6px 5px 14px;min-height:44px;flex:none}
+.pane>h2 .r{margin-left:auto;display:flex;align-items:center;gap:2px;font-weight:400}
+.body{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain}
+.sp{flex:none;touch-action:none;position:relative;border-radius:4px}
+.sp.v{width:8px;cursor:col-resize}.sp.h{height:8px;cursor:row-resize}
+.sp::after{content:"";position:absolute;inset:0;margin:auto;background:#4a4f55;border-radius:2px}
+.sp.v::after{width:2px;height:36px}.sp.h::after{height:2px;width:36px}
+.sp:hover::after,.sp.on::after{background:var(--sky)}.sp.v:hover::after,.sp.v.on::after{height:100%}.sp.h:hover::after,.sp.h.on::after{width:100%}
+
+.clip{display:grid;grid-template-columns:84px 1fr;gap:12px;width:100%;text-align:left;padding:8px 12px;border-radius:0;white-space:normal;align-items:center}
+.clip[aria-current=true]{background:var(--up)}
+.clip .th{aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#000}.clip .th svg{width:100%;height:100%;display:block}
+.clip b{font-weight:600;display:block;line-height:1.3}
+.clip span{font-size:13px;color:var(--dim);display:block;line-height:1.4}
+.clip .w{color:var(--red)}
+.bar{height:3px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--sky)}
+
+.find{padding:0 12px 8px;display:grid;gap:8px;flex:none}
+.find input{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px}
+.find .row{display:flex;flex-wrap:wrap;gap:4px}
+.find .row button{min-height:32px;font-size:13px;padding:4px 10px}
+.find .row button[aria-pressed=true]{background:#fff;color:#000;font-weight:600}
+.hit{display:block;width:100%;text-align:left;white-space:normal;border-radius:0;padding:9px 14px;border-top:1px solid var(--line)}
+.hit small{font-size:13px;color:var(--sky);display:block}
+.note{font-size:13px;color:var(--dim);padding:8px 14px;margin:0}
+mark{background:var(--sky);color:#000;border-radius:2px}
+
+#screen{flex:1;min-height:0;background:#000;position:relative;overflow:hidden;cursor:pointer}
+#pic{position:absolute;inset:0}#pic svg{width:100%;height:100%;display:block}
+#over{position:absolute;inset:0;display:none;align-content:center;padding:8%;background:rgba(0,0,0,.78);font-size:clamp(15px,2vw,21px);line-height:1.4;overflow:hidden}
+#over small{display:block;color:var(--sky);font-size:13px;margin-bottom:6px}
+#burn{position:absolute;left:10px;top:8px;background:rgba(0,0,0,.72);padding:2px 8px;border-radius:4px;font-size:13px}
+#sub{position:absolute;left:6%;right:6%;bottom:6%;text-align:center;font-size:clamp(14px,1.5vw,18px);text-shadow:0 1px 3px #000,0 0 8px #000;font-weight:500}
+#scrub{height:26px;flex:none;position:relative;cursor:pointer;touch-action:none;margin:0 12px}
+#scrub::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;background:var(--line);border-radius:2px}
+#rng{position:absolute;top:8px;height:10px;background:var(--sky);opacity:.45;border-radius:2px}
+#head{position:absolute;top:3px;width:3px;height:20px;margin-left:-1px;background:#fff;border-radius:2px}
+#ctl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:0 10px 8px;flex:none}
+#ctl .big{font-size:18px;font-weight:600;margin:0 8px 0 4px}
+#grp{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end}#io{font-size:13px;color:var(--dim);margin-right:6px}
+
+#tr{padding:2px 16px 60px;font-size:17px;line-height:1.65}
+.s{display:grid;grid-template-columns:112px 1fr;gap:2px 14px;padding:7px 0;max-width:820px}
+.s .who{font-size:13px;line-height:1.35;padding-top:5px;color:var(--dim)}.s .who b{display:block;color:var(--ink);font-weight:600}
+.s .who button{padding:0;min-height:0;color:var(--sky)}
+.s.n p{color:var(--dim);font-style:italic}
+.s p{margin:0}
+.w{border-radius:3px;cursor:pointer}.w:hover{background:var(--line)}
+.w.in{background:#1d3a55}.w.now{background:#fff;color:#000}.w.fix{text-decoration:underline dotted var(--sky);text-underline-offset:4px}
+#tr.ed p,#tr.ed .who b{outline:1px dashed #50565d;outline-offset:3px;border-radius:3px;cursor:text}
+#bub{position:fixed;z-index:20;display:none;box-shadow:0 6px 24px #000}
+.pane{container-type:inline-size}
+@container(max-width:480px){.s{grid-template-columns:1fr}.s .who{display:flex;gap:10px}}
+
+#plan{background:var(--paper);color:var(--pink);--line:var(--pline)}
+#plan button:hover{background:#eceef1}#plan :focus-visible{outline-color:var(--c-ot)}
+#plan .solid{background:#000;color:#fff}#plan .solid:hover{background:#333}
+#top{padding:2px 16px 12px;flex:none;border-bottom:1px solid var(--pline)}
+#ttl{font-size:26px;line-height:1.1;font-weight:750;font-stretch:112%;margin:0 0 8px;border-radius:3px}
+#len{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#len b{font-size:20px}#len input{width:62px;border:0;border-bottom:1px solid var(--pdim);background:none;padding:0;font-size:16px}
+#len span{color:var(--pdim);font-size:14px}
+#strip{display:flex;gap:2px;height:26px;margin-top:8px}
+#strip button{padding:0;min-height:0;border-radius:3px;background:var(--k)!important;min-width:3px}
+#strip button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #000}
+#blocks{padding:4px 0 40px}
+.b{display:grid;grid-template-columns:minmax(150px,34%) 1fr;gap:4px 18px;padding:12px 16px;border-bottom:1px solid var(--pline);position:relative}
+.b.on{background:#eef5fc}
+.b.drop::before{content:"";position:absolute;left:0;right:0;top:-2px;height:3px;background:var(--c-ot)}
+.b .k{display:flex;align-items:center;gap:6px;color:var(--k);font-weight:700;font-size:14px}
+.b .k i{font-style:normal;font-weight:400;color:var(--pdim);font-size:13px}
+.b .g{cursor:grab;padding:2px;min-height:0;color:var(--pdim);margin-left:-6px}
+.b .t{display:block;text-align:left;padding:4px 8px;margin:4px 0 4px -8px;font-size:13px;line-height:1.4;color:var(--c-ot);white-space:normal;min-height:0}
+.b .t b{display:block}
+.b .miss{color:var(--c-sit);font-size:13px}
+.ed1{border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.5em}
+.ed1:empty::before{content:attr(data-p);color:#737a82}
+.b .bi{font-size:14px;line-height:1.45;color:var(--pdim)}
+.b .x{font-size:16px;line-height:1.55}
+.b.ot .x{font-weight:500}.b.ot .x::before{content:"„"}.b.ot .x::after{content:"“"}
+.b .o{display:flex;justify-content:flex-end;grid-column:1/-1;gap:2px;height:0;opacity:0;overflow:hidden}
+.b.on .o,.b:focus-within .o{height:auto;opacity:1}
+.b .o button{min-height:32px;font-size:13px;color:var(--pdim)}
+@container(max-width:460px){.b{grid-template-columns:1fr}}
+#add{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-top:1px solid var(--pline);flex:none;align-items:center}
+#add button{color:var(--k);font-weight:600;font-size:14px}
+
+dialog{background:var(--pane);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h3{margin:0 0 6px;font-size:22px;font-weight:700;font-stretch:112%;line-height:1.15}
+dialog p{margin:0 0 12px;color:var(--dim);max-width:66ch}
+dialog textarea{width:100%;height:240px;background:#000;border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center}.foot span{margin-right:auto;font-size:14px;color:var(--dim)}
+.tape{display:grid;grid-template-columns:1fr 170px;gap:2px 14px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.tape input{background:#000;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:16px;width:100%}
+.tape small{display:block;font-size:13px;color:var(--dim)}.tape .e{color:var(--red);grid-column:1/-1;font-size:13px}
+.res{list-style:none;margin:10px 0 0;padding:0;font-size:14px}.res li{padding:6px 0;border-top:1px solid var(--line)}.res .e{color:var(--red)}.res .y{color:var(--sky)}
+#about{background:#000;text-align:center}#about svg{width:min(100%,520px);display:block;margin:10px auto}
+#about p{margin-inline:auto}#about a{color:var(--sky)}
+#fly{stroke-dasharray:420;animation:f 1.6s ease-out both}#pl{animation:p 1.6s ease-out both}
+@keyframes f{from{stroke-dashoffset:420}}@keyframes p{from{opacity:0;transform:translate(-120px,26px) rotate(-9deg)}}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:9px;font-weight:600;font-size:14px;display:none;z-index:30;box-shadow:0 6px 30px #000;max-width:90vw}
+#tabs{display:none}
+@media(max-width:940px){
+#layouts,#proj{display:none}
+#tabs{display:flex;margin:0 8px 8px;flex:none}#tabs button{flex:1;min-height:44px;padding:4px}
+.sp.v{display:none}.col{display:none}
+main[data-tab="0"] .col:nth-of-type(1),main[data-tab="1"] .col:nth-of-type(2),main[data-tab="2"] .col:nth-of-type(3){display:flex}
+}
+@media(max-width:560px){header{gap:2px;padding:6px 8px}#acts .lb{display:none}#brand small{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <button id="brand" title="Über Papierschnitt">
+  <svg viewBox="0 0 58 34" aria-hidden="true"><path d="M2 31C7 18 20 11 38 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M31 2 57 8 38 10.5zM38 13 57 8 41 21z" fill="#fff"/></svg>
+  <span><b>Papierschnitt</b><small>paperorbit.studio</small></span></button>
+ <div id="proj"><b>Die letzte Werft</b>Reportage, erfundene Beispieldaten</div>
+ <div class="seg-c" id="layouts" role="group" aria-label="Fensteraufteilung"></div>
+ <div id="acts">
+  <button class="ic" id="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button class="ic" id="redo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <button class="line" id="imp">Einlesen</button>
+  <button class="solid" id="exp">Export</button>
+ </div>
+</header>
+
+<main data-tab="1">
+ <section class="col" id="c0">
+  <div class="pane" id="p-mat"><h2>Material <span class="r"><button id="names">Bandnamen</button></span></h2><div class="body" id="clips"></div></div>
+  <div class="sp h" data-s="l"></div>
+  <div class="pane" id="p-find"><h2>Suche <span class="r"></span></h2>
+   <div class="find"><input id="q" type="search" placeholder="Im ganzen Projekt suchen" aria-label="Suchbegriff" autocomplete="off">
+   <div class="row" id="mode"><button data-m="w" aria-pressed="true">Wortlaut</button><button data-m="b" aria-pressed="false">Bedeutung</button></div></div>
+   <div class="body" id="hits"></div></div>
+ </section>
+ <div class="sp v" data-s="a"></div>
+ <section class="col" id="c1">
+  <div class="pane" id="p-play"><h2><span id="ptitle"></span><span class="r"></span></h2>
+   <div id="screen"><div id="pic"></div><div id="sub"></div><div id="burn" class="tc"></div><div id="over"></div></div>
+   <div id="scrub" role="slider" tabindex="0" aria-label="Position im Clip"><div id="rng"></div><div id="head"></div></div>
+   <div id="ctl"><button class="ic" id="back" title="Zurück 5 Sekunden" aria-label="5 Sekunden zurück"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14L3 12zM21 5v14l-9-7z"/></svg></button><button class="ic" id="pp" title="Abspielen (Leertaste)" aria-label="Abspielen oder Pause"></button>
+   <span class="tc big" id="tc"></span><button class="line" id="bi" title="Taste I">In</button><button class="line" id="bo" title="Taste O">Out</button><span id="grp"><span id="io" class="tc"></span><button class="line" id="as">Als Situation</button><button class="solid" id="ao">Als O-Ton</button></span></div></div>
+  <div class="sp h" data-s="m"></div>
+  <div class="pane" id="p-tr"><h2>Transkript <span class="r"><button id="edit" aria-pressed="false">Korrigieren</button></span></h2><div class="body" id="trb"><div id="tr"></div></div></div>
+ </section>
+ <div class="sp v" data-s="b"></div>
+ <section class="col" id="c2">
+  <div class="pane" id="plan"><h2>Schnittplan <span class="r"><button id="run">Plan abspielen</button></span></h2>
+   <div id="top"><div id="ttl" class="ed1" contenteditable="plaintext-only" role="textbox" aria-label="Titel"></div>
+    <div id="len"><b class="tc" id="sum"></b><span>von</span><input id="goal" class="tc" aria-label="Ziellänge in Minuten und Sekunden"><span id="rest"></span></div><div id="strip"></div></div>
+   <div class="body" id="blocks"></div><div id="add"></div></div>
+ </section>
+</main>
+<nav class="seg-c" id="tabs" aria-label="Bereiche"></nav>
+<button id="bub" class="solid">In den Schnittplan</button>
+<div id="toast" role="status"></div>
+
+<dialog id="d-names"><h3>Bandnamen prüfen</h3><p>Die Namen kommen von Kamera oder Ingest. Jeder Name darf im Projekt nur einmal vorkommen, weil Stellen immer über Bandname und Timecode gefunden werden. Die Originaldateien bleiben unverändert.</p><div id="tapes"></div><div class="foot"><span>Neue Namen stehen auch in der ALE-Datei für Avid.</span><button class="solid" id="nameok">Übernehmen</button><button class="line" data-close>Abbrechen</button></div></dialog>
+<dialog id="d-imp"><h3>Schnittplan aus Word einlesen</h3><p>Text aus dem Word-Dokument hier einfügen. Timecodes werden erkannt, O-Töne ohne Timecode im Transkript gesucht.</p><textarea id="itx" aria-label="Text des Schnittplans" spellcheck="false"></textarea><ul class="res" id="ires"></ul><div class="foot"><button class="line" data-close>Abbrechen</button><button class="solid" id="iok">An den Plan anhängen</button></div></dialog>
+<dialog id="d-exp"><h3>Export</h3><div class="seg-c" id="etabs" style="margin:10px 0;background:#000;flex-wrap:wrap"></div><p id="ehint"></p><textarea id="etx" readonly aria-label="Exportinhalt" spellcheck="false"></textarea><div class="foot"><span>Im Entwurf zum Kopieren, im fertigen Programm als Datei.</span><button class="line" data-close>Schließen</button><button class="solid" id="ecopy">Kopieren</button></div></dialog>
+<dialog id="about">
+ <svg viewBox="0 0 520 170" role="img" aria-label="Paper Orbit Studio"><path id="fly" d="M42 122C60 66 190 38 380 38" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><g id="pl" fill="#fff"><path d="M372 20 462 34 384 34zM376 44 462 34 396 56z"/></g><text x="62" y="128" fill="#fff" font-family="Archivo,Avenir Next,sans-serif" font-size="24" font-weight="600" textLength="396" style="font-stretch:125%">PAPER ORBIT <tspan font-weight="300">· STUDIO</tspan></text></svg>
+ <h3>Papierschnitt</h3><p>Arbeitstitel. Klickbarer Entwurf für Ingest, Redaktion und Schnitt: Material, Personen und Bilder sind erfunden, der Player simuliert Video ohne Ton.</p>
+ <p><a href="https://paperorbit.studio">paperorbit.studio</a></p><p>Leertaste spielt ab. J, K, L spulen und stoppen. I und O setzen In und Out. Pfeiltasten gehen einzelne Bilder weiter.</p>
+ <div class="foot"><button class="line" id="reset">Entwurf zurücksetzen</button><button class="solid" data-close>Schließen</button></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), FPS=25, KEY='papierschnitt-1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const fr=s=>Math.round(s*FPS);
+const tcf=s=>{const f=fr(s),x=Math.floor(f/FPS);return [x/3600%24,x/60%60,x%60,f%FPS].map(n=>p2(Math.floor(n))).join(':')};
+const ms=s=>{s=Math.round(s);return Math.floor(s/60)+':'+p2(s%60)};
+const secs=t=>{const a=t.split(':').map(Number);return a[0]*3600+a[1]*60+a[2]+(a[3]||0)/FPS};
+
+/* ---------- Bilder: gezeichnete Platzhalter ---------- */
+const svg=b=>`<svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="320" height="180" fill="#000"/>${b}</svg>`;
+const ribs=(c,x=0)=>[0,1,2,3,4,5,6].map(i=>`<path d="M${x+20+i*34} 150C${x-8+i*34} 110 ${x+2+i*34} 70 ${x+34+i*34} 40" fill="none" stroke="${c}" stroke-width="7"/>`).join('');
+const talk=(o)=>svg(`<rect width="320" height="180" fill="${o.bg}"/>${o.back}<rect y="150" width="320" height="30" fill="${o.fl}"/>
+<g transform="translate(${o.x} 0)"><path d="M-62 180C-60 132-34 122 0 122S60 132 62 180z" fill="${o.sh}"/><path d="M0 122C34 122 60 132 62 180H16z" fill="#000" opacity=".22"/><path d="M-13 98h26v26q-13 12-26 0z" fill="${o.sk2}"/>
+<g id="face"><ellipse cy="76" rx="25" ry="31" fill="${o.sk}"/><path d="M6 46C32 50 28 98 4 107 18 90 18 62 6 46z" fill="${o.sk2}"/>${o.hair}<ellipse cx="-10" cy="75" rx="2.3" ry="2.8" fill="#1b1412"/><ellipse cx="9" cy="75" rx="2.3" ry="2.8" fill="#1b1412"/><path d="M-15 68q5-3 9 0M5 68q5-3 9 0" stroke="#3a2a22" stroke-width="1.8" fill="none"/><path d="M-1 76v9h-4" stroke="${o.sk2}" stroke-width="2" fill="none"/><ellipse class="mouth" cy="93" cx="-1" rx="7" ry="1.6" fill="#7c3a34"/></g>${o.ex||''}</g>`);
+const SC={
+hanne:talk({bg:'#43392f',fl:'#2a231d',x:206,sh:'#2f5674',sk:'#dcaa8a',sk2:'#bd8767',back:`<rect x="18" y="18" width="96" height="78" fill="#a9c4cf"/><path d="M66 18v78M18 56h96" stroke="#2a231d" stroke-width="5"/>${ribs('#6b563f',20)}`,hair:'<path d="M-27 84C-34 40-14 38 2 40 28 42 30 64 26 86 22 70 14 58-4 56-18 58-22 68-27 84z" fill="#b9b5ae"/>',ex:'<path d="M-30 128 -18 180M30 128 18 180" stroke="#17364d" stroke-width="7"/>'}),
+jonas:talk({bg:'#2d4a55',fl:'#1b2f37',x:112,sh:'#8a4a2c',sk:'#e0b394',sk2:'#c08c6b',back:'<rect y="70" width="320" height="42" fill="#5f8894"/><rect y="104" width="320" height="50" fill="#3a5f6b"/><path d="M196 112h96l-14 26h-66z" fill="#d9dcd8"/><path d="M196 112h96l-3 7h-90z" fill="#a23b2c"/><path d="M244 112V34l34 66h-34" fill="#eef0ec" stroke="#222" stroke-width="2"/>',hair:'<path d="M-27 72C-30 38-8 36 4 38 26 38 30 54 26 72 20 58 8 56-6 57-18 58-22 62-27 72z" fill="#4a3022"/><path d="M-22 88C-18 112 18 112 23 88 14 98 10 88-1 88S-14 98-22 88z" fill="#4a3022"/>'}),
+brandt:talk({bg:'#cfd3d2',fl:'#8d8276',x:210,sh:'#23282f',sk:'#d9a88a',sk2:'#b98465',back:'<rect x="24" y="22" width="110" height="76" fill="#fff"/><path d="M34 80q24-34 44-14t46-26" stroke="#4f7f98" stroke-width="5" fill="none"/><rect x="24" y="112" width="120" height="40" fill="#8d8276"/><rect x="38" y="96" width="10" height="16" fill="#a23b2c"/><rect x="50" y="92" width="9" height="20" fill="#2f5674"/>',hair:'<path d="M-26 74C-28 58-22 52-18 50V66zM26 74C28 58 24 52 19 50L20 66z" fill="#77726c"/><g fill="none" stroke="#222" stroke-width="1.8"><circle cx="-10" cy="75" r="8"/><circle cx="9" cy="75" r="8"/></g>',ex:'<path d="M-12 124 0 140 12 124 8 180H-8z" fill="#fff"/><path d="M-4 134h8l3 46H-7z" fill="#7b2d2a"/>'}),
+halle:svg(`<rect width="320" height="180" fill="#54483a"/><path d="M0 0h320L250 40H70z" fill="#33291f"/><path d="M70 40h180v80H70z" fill="#8d7a60"/><path d="M96 48h40v34H96zM184 48h40v34h-40z" fill="#e6eef0"/><path d="M96 82h40l-30 98H20zM184 82h40l80 98h-86z" fill="#fff" opacity=".13"/><path d="M0 180 70 120h180l70 60z" fill="#6b563f"/><g class="mv"><path d="M52 92C90 146 240 146 284 84L262 92C214 112 112 112 72 96z" fill="#a9653a"/><path d="M60 102C100 146 236 144 276 96L270 92C214 126 116 126 66 98z" fill="#7d4526"/><path d="M52 92C112 114 214 114 284 84" stroke="#e0a56f" stroke-width="4" fill="none"/></g><path d="M100 130v34M222 130v34" stroke="#2a211a" stroke-width="7"/><g transform="translate(150 78)"><circle r="8" cy="-8" fill="#d6a484"/><path d="M-13 40q-2-40 13-40t14 40z" fill="#2f5674"/><path d="M8 10 28 24" stroke="#2f5674" stroke-width="7"/></g>`),
+drohne:svg(`<rect width="320" height="180" fill="#2f6b7c"/><g class="mv"><path d="M-40 0H190Q150 50 176 84T130 200H-40z" fill="#b7ad93"/><path d="M-40 0H176Q136 50 162 84T116 200H-40z" fill="#7c8a62"/><path d="M60-10 96 200" stroke="#d6d0c2" stroke-width="9"/><path d="M116 40h50v30h-50zM108 88h44v24h-44z" fill="#9b4a34"/><path d="M116 40h50v14h-50zM108 88h44v11h-44z" fill="#bd6548"/><path d="M20 30h26v20H20zM14 80h30v22H14z" fill="#e4e0d6"/><path d="M160 104h92v7h-92zM166 60h74v7h-74z" fill="#cbb48c"/><path d="M200 78q18-10 38 0-20 10-38 0zM214 124q18-10 38 0-20 10-38 0zM262 50q20-10 42 0-22 10-42 0z" fill="#fff"/><path d="M304 50q24 4 60 18M304 50q24-4 60-18" stroke="#9cc4cc" stroke-width="2" fill="none"/></g>`),
+wait:svg('<rect width="320" height="180" fill="#26333a"/><path d="M0 118h320v62H0z" fill="#1a2429"/><path d="M40 118 84 60h150l46 58z" fill="#3a4a52"/><path d="M120 118V84h30v34z" fill="#e3c98d"/>')};
+
+/* ---------- Beispielmaterial ---------- */
+const H='Hanne Petersen',J='Jonas Petersen',B='Uwe Brandt',N='Notiz';
+const clips=[
+{id:'a',name:'T01_A001',orig:'A001',cam:'Kamera A, Drehtag 1',title:'Interview Hanne Petersen',tc0:secs('10:23:10:00'),sc:'hanne',segs:[
+[2,H,'Mein Großvater hat hier angefangen, da gab es noch keinen Strom in der Halle. Der hat die Planken über dem Feuer gebogen.','familie herkunft geschichte tradition handwerk früher'],
+[13,H,'Früher waren wir elf Werften an diesem Ufer. Elf. Heute sind wir die letzte, die noch ein Boot aus Holz bauen kann.','niedergang ende letzte verlust früher geschichte tradition'],
+[25,H,'Nachts liege ich wach und rechne. Das Holz kostet das Doppelte, und die Bank ruft inzwischen jede Woche an.','geld geldsorgen finanzen schulden sorgen angst kosten'],
+[36,H,'Aber wenn so ein Rumpf zum ersten Mal schwimmt, dann ist das alles weg. Dann weißt du wieder, wofür du das machst.','hoffnung glück freude leidenschaft handwerk'],
+[47,H,'Jonas soll das nicht aus Pflicht machen. Wenn er geht, dann geht er. Ich sage ihm das auch.','familie zukunft nachfolge abschied generationen']]},
+{id:'b',name:'T01_B001',orig:'B001',cam:'Kamera B, Drehtag 1',title:'Werfthalle, Planken setzen',tc0:secs('11:02:00:00'),sc:'halle',segs:[
+[3,N,'Hanne setzt die letzte Planke am Rumpf. Licht fällt schräg durch die Fenster, viel Staub in der Luft.','handwerk arbeit atmosphäre'],
+[16,J,'Halt mal gegen. Noch ein Stück. So, jetzt.','arbeit handwerk familie'],
+[24,N,'Beide lachen, die Planke sitzt. Gute Nahaufnahme der Hände.','freude familie glück']]},
+{id:'c',name:'T02_A001',orig:'A001',cam:'Kamera A, Drehtag 2',title:'Interview Jonas Petersen',tc0:secs('10:23:00:00'),sc:'jonas',segs:[
+[2,J,'Ich habe in Hamburg Schiffbau studiert, da ging es nur um Stahl und Computer. Holz war etwas fürs Museum.','ausbildung herkunft zukunft'],
+[13,J,'Meine Mutter sagt immer, ich muss nicht. Aber wie sie das sagt, da hört man schon, was sie sich wünscht.','familie nachfolge druck erwartung generationen'],
+[25,J,'Ein Angebot aus Rotterdam liegt auf dem Tisch. Festes Gehalt, dreißig Tage Urlaub. So etwas gibt es hier nicht.','geld gehalt zukunft abschied jobangebot'],
+[37,J,'Vielleicht muss man die Werft anders denken. Kurse, Reparaturen, eine offene Halle. Dann hätte das hier eine Zukunft.','zukunft hoffnung idee lösung']]},
+{id:'d',name:'T02_D001',orig:'DJI_0043',cam:'Drohne, Drehtag 2',title:'Hafen von oben',tc0:0,sc:'drohne',warn:'Kein Timecode, zählt ab null',segs:[
+[2,N,'Langsamer Flug vom Wasser auf die Werft zu. Ein Boot läuft aus.','atmosphäre hafen'],
+[14,N,'Schwenk über das Ufer, leere Grundstücke der alten Werften sind gut zu sehen.','verlust ende hafen niedergang']]},
+{id:'e',name:'T03_A001',orig:'A001',cam:'Kamera A, Drehtag 3',title:'Interview Bürgermeister Uwe Brandt',tc0:secs('14:10:00:00'),sc:'brandt',segs:[
+[2,B,'Wir haben für das Ufer einen Investor. Das sind vierzig Wohnungen und eine Promenade für alle.','geld investor zukunft wohnungen politik'],
+[12,B,'Natürlich hängt mein Herz auch an der Werft. Aber von Herzblut kann die Gemeinde keine Straße bezahlen.','geld finanzen politik kosten konflikt'],
+[23,B,'Wenn Frau Petersen bis zum Frühjahr ein Konzept vorlegt, dann reden wir noch einmal. Das ist mein Wort.','zukunft hoffnung frist lösung politik']]},
+{id:'f',name:'T03_B001',orig:'B001',cam:'Kamera B, Drehtag 3',title:'Gemeinderat, Abendsitzung',tc0:secs('19:04:00:00'),sc:'wait',prog:62,segs:[]}];
+const mkWords=(txt,a)=>{let t=a;return txt.split(/\s+/).filter(Boolean).map(w=>{const d=.13+w.length*.052,o={w,a:t,b:t+d};t+=d+(/[.,]$/.test(w)?.22:.03);return o})};
+clips.forEach(c=>{c.segs=c.segs.map(([a,sp,tx,tags])=>({sp,tags,words:mkWords(tx,a)}));const l=c.segs.at(-1);c.dur=l?l.words.at(-1).b+5:40});
+const C=id=>clips.find(c=>c.id===id), base=JSON.stringify(snapT());
+const names0=Object.fromEntries(clips.map(c=>[c.id,c.name]));
+function snapT(){return clips.map(c=>c.segs.map(s=>[s.sp,s.words]))}
+
+/* ---------- Schnittplan ---------- */
+const TY={text:['Sprechertext','--c-text'],ot:['O-Ton','--c-ot'],sit:['Situation','--c-sit'],mus:['Musik','--c-mus']};
+let uid=1;const nb=o=>({id:uid++,text:'',bild:'',...o});
+const ot=(c,s,x=0,y)=>{const g=C(c).segs[s],w=g.words.slice(x,y);return nb({type:'ot',clip:c,in:w[0].a,out:w.at(-1).b,sp:g.sp,text:w.map(q=>q.w).join(' ')})};
+const demo=()=>[
+nb({type:'mus',text:'Ruhiges Klavier, später eine einzelne Geige. Zurückhaltend, nicht traurig.'}),
+nb({type:'sit',clip:'d',in:2,out:10,text:'Das Ufer am frühen Morgen, die Kamera fliegt auf die Werft zu.',bild:'Titel über das Wasser legen'}),
+nb({type:'text',text:'Elf Werften standen einmal an diesem Ufer. Übrig ist nur eine. Hier baut Hanne Petersen Boote aus Holz, wie schon ihr Großvater.',bild:'Leere Grundstücke, dann Schild der Werft'}),
+nb({type:'sit',clip:'b',in:3,out:12,text:'Hanne setzt die letzte Planke. Atmo stehen lassen.',bild:'Nah auf die Hände'}),
+ot('a',1,8),
+nb({type:'text',text:'Doch das Geld wird knapp. Und die Gemeinde hat eigene Pläne für das Grundstück.',bild:'Rechnungen auf der Werkbank'}),
+ot('a',2),ot('e',1),
+nb({type:'mus',text:'Etwas mehr Bewegung, Rhythmus mit Holzklängen.'}),
+ot('c',3)];
+let S={title:'Die letzte Werft',goal:90,plan:demo()}, on=null, undo=[],redo=[];
+let L={a:23,b:41,c:36,l:56,m:54},lay='Alles';
+const pack=()=>JSON.stringify({S,T:snapT(),n:clips.map(c=>c.name)});
+const unpack=j=>{const o=JSON.parse(j);S=o.S;o.T.forEach((c,i)=>c.forEach(([sp,w],k)=>{clips[i].segs[k].sp=sp;clips[i].segs[k].words=w}));o.n.forEach((n,i)=>clips[i].name=n);uid=Math.max(0,...S.plan.map(b=>b.id))+1};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){unpack(o.d);L=o.L;lay=o.lay}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({d:pack(),L,lay}))}catch(e){}};
+const change=f=>{undo.push(pack());if(undo.length>80)undo.shift();redo=[];f();all();save()};
+const step=(from,to)=>{if(!from.length)return;to.push(pack());unpack(from.pop());all();save()};
+const words=t=>t.trim().split(/\s+/).filter(Boolean).length;
+const len=b=>b.type==='mus'?0:b.type==='text'?words(b.text)/2.2:b.clip?b.out-b.in:words(b.text)/2.4;
+
+/* ---------- Player ---------- */
+const P={c:'a',t:25,rate:0,in:null,out:null},PP={i:-1,t:0};
+let shown='';
+const cur=()=>C(P.c);
+function load(id,t){P.rate=0;PP.i=-1;if(id!==P.c){P.c=id;P.in=P.out=null;trans();clipList()}P.t=Math.max(0,Math.min(t,cur().dur));draw(true)}
+const PLAY='<svg class="i" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>',PAUSE='<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>';
+let lastW=null,icon='';
+function draw(scroll){
+ const c=cur(),b=PP.i>=0?S.plan[PP.i]:null;
+ if(shown!==c.id){$('pic').innerHTML=SC[c.sc];shown=c.id}
+ $('ptitle').textContent=c.title;
+ const abs=c.tc0+P.t;$('burn').textContent=c.name+'  '+tcf(abs);$('tc').textContent=tcf(abs);
+ $('head').style.left=P.t/c.dur*100+'%';
+ $('scrub').setAttribute('aria-valuemax',Math.round(c.dur));$('scrub').setAttribute('aria-valuenow',Math.round(P.t));$('scrub').setAttribute('aria-valuetext',tcf(abs));
+ const a=P.in,z=P.out;$('rng').style.cssText=a!=null&&z!=null?`left:${a/c.dur*100}%;width:${(z-a)/c.dur*100}%`:'display:none';
+ $('io').textContent=a==null&&z==null?'Kein Bereich markiert':`${a==null?'Anfang':tcf(c.tc0+a)} bis ${z==null?'offen':tcf(c.tc0+z)}${a!=null&&z!=null?', '+(z-a).toFixed(1).replace('.',',')+' s':''}`;
+ $('ao').disabled=$('as').disabled=a==null||z==null;
+ let si=-1,wi=-1;c.segs.forEach((s,i)=>{const k=s.words.findIndex(w=>P.t>=w.a-.02&&P.t<w.b+.24);if(k>=0){si=i;wi=k}});
+ const seg=c.segs[si],voiced=seg&&seg.sp!==N;
+ let line='';if(voiced){const k=Math.floor(wi/9)*9;line=seg.words.slice(k,k+9).map(w=>w.w).join(' ')}
+ if($('sub').textContent!==line)$('sub').textContent=line;
+ const m=$('pic').querySelector('.mouth');if(m)m.setAttribute('ry',voiced&&P.rate?1.6+Math.abs(Math.sin(P.t*11))*3.4:1.6);
+ const f=$('pic').querySelector('#face');if(f)f.setAttribute('transform',`translate(${Math.sin(P.t*.9)*1.6} ${Math.sin(P.t*1.7)*.9})`);
+ const mv=$('pic').querySelector('.mv');if(mv)mv.setAttribute('transform',c.sc==='drohne'?`translate(${-P.t*.9} ${P.t*.5})`:`translate(${Math.sin(P.t)*.6} 0)`);
+ const el=si<0?null:document.querySelector(`#tr [data-w="${si}.${wi}"]`);
+ if(el!==lastW){lastW?.classList.remove('now');el?.classList.add('now');lastW=el}
+ if(el&&(scroll||P.rate)&&!$('tr').contains(document.activeElement)){const r=el.getBoundingClientRect(),q=$('trb').getBoundingClientRect();if(r.top<q.top+10||r.bottom>q.bottom-30)$('trb').scrollTop+=r.top-q.top-q.height*.35}
+ document.querySelectorAll('#tr .w').forEach(e=>{const[i,k]=e.dataset.w.split('.'),w=c.segs[i]?.words[k];e.classList.toggle('in',!!w&&a!=null&&z!=null&&w.a>=a-.03&&w.b<=z+.03)});
+ const ic=P.rate||PP.i>=0?PAUSE:PLAY;if(ic!==icon)$('pp').innerHTML=icon=ic;
+ const tx=b&&b.type==='text';$('over').style.display=tx?'grid':'none';if(tx){const h='<div><small>Sprechertext</small>'+esc(b.text)+'</div>';if($('over').innerHTML!==h)$('over').innerHTML=h}
+ $('run').textContent=PP.i>=0?'Stopp':'Plan abspielen';
+}
+let last=0,loop=0;
+function tick(n){const d=Math.min(.1,(n-last)/1000);last=n;
+ if(PP.i>=0){PP.t+=d;let b=S.plan[PP.i];
+  if(!b||PP.t>=len(b)){PP.i++;PP.t=0;while(S.plan[PP.i]?.type==='mus')PP.i++;b=S.plan[PP.i];if(!b){PP.i=-1;P.rate=0}else sel(b.id,true)}
+  if(PP.i>=0&&b.clip&&b.type!=='text'){if(P.c!==b.clip){P.c=b.clip;P.in=P.out=null;trans();clipList()}P.t=b.in+PP.t;P.rate=1}else P.rate=0;
+ }else{P.t+=d*P.rate;const m=cur().dur;if(P.t>=m||P.t<=0){P.t=Math.max(0,Math.min(P.t,m));P.rate=0}}
+ draw();loop=P.rate||PP.i>=0?requestAnimationFrame(tick):0}
+const go=()=>{if(!loop){last=performance.now();loop=requestAnimationFrame(tick)}};
+const toggle=()=>{if(PP.i>=0||P.rate){PP.i=-1;P.rate=0;draw()}else{if(P.t>=cur().dur-.05)P.t=0;P.rate=1;go()}};
+const mark=k=>{P[k]=P.t;if(P.in!=null&&P.out!=null&&P.out<=P.in)P[k==='in'?'out':'in']=null;draw()};
+const nudge=d=>{PP.i=-1;P.rate=0;P.t=Math.max(0,Math.min(cur().dur,P.t+d));draw(true)};
+$('pp').onclick=$('screen').onclick=toggle;$('back').onclick=()=>nudge(-5);$('bi').onclick=()=>mark('in');$('bo').onclick=()=>mark('out');
+$('run').onclick=()=>{if(PP.i>=0){PP.i=-1;P.rate=0;draw();return}const i=S.plan.findIndex(b=>b.id===on);PP.i=Math.max(0,i);while(S.plan[PP.i]?.type==='mus')PP.i++;if(!S.plan[PP.i]){PP.i=-1;return toast('Im Plan gibt es ab hier nichts abzuspielen')}PP.t=0;sel(S.plan[PP.i].id,true);if(innerWidth<=940)tab(1);go()};
+{const s=$('scrub'),at=e=>{const r=s.getBoundingClientRect();PP.i=-1;P.rate=0;P.t=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*cur().dur;draw(true)};
+s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);at(e);s.onpointermove=at};s.onpointerup=s.onpointercancel=()=>s.onpointermove=null}
+
+/* ---------- Material und Transkript ---------- */
+const dup=c=>clips.filter(x=>x.orig===c.orig).length>1;
+function clipList(){$('clips').innerHTML=clips.map(c=>`<button class="clip" data-c="${c.id}" aria-current="${c.id===P.c}"><div class="th">${SC[c.sc].replace(' id="face"','').replace('meet','slice')}</div><div><b>${esc(c.title)}</b><span class="tc">${esc(c.name)} · ${tcf(c.tc0)} · ${ms(c.dur)}</span>${c.prog?`<span>Transkription läuft, ${c.prog} %</span><div class="bar"><i style="width:${c.prog}%"></i></div>`:''}${c.warn?`<span class="w">${esc(c.warn)}</span>`:''}</div></button>`).join('')}
+$('clips').onclick=e=>{const b=e.target.closest('.clip');if(b){load(b.dataset.c,0);if(innerWidth<=940)tab(1)}};
+let ed=false;
+function trans(){const c=cur();lastW=null;$('bub').style.display='none';$('tr').className=ed?'ed':'';
+ $('tr').innerHTML=c.segs.map((s,i)=>`<div class="s${s.sp===N?' n':''}" data-i="${i}"><div class="who"><b ${ed&&s.sp!==N?'contenteditable="plaintext-only" role="textbox" aria-label="Sprecher"':''}>${esc(s.sp)}</b><button class="tc" data-t="${s.words[0]?.a??0}">${tcf(c.tc0+(s.words[0]?.a??0))}</button></div><p ${ed?'contenteditable="plaintext-only" role="textbox" aria-label="Transkript korrigieren" spellcheck="true" lang="de"':''}>${s.words.map((w,k)=>`<span class="w${w.x?' fix':''}" data-w="${i}.${k}">${esc(w.w)}</span>`).join(' ')}</p></div>`).join('')||`<p class="note">${c.prog?'Dieses Band wird gerade transkribiert. Fertige Bänder lassen sich schon bearbeiten.':'Kein Text.'}</p>`}
+$('edit').onclick=()=>{ed=!ed;$('edit').setAttribute('aria-pressed',ed);$('edit').className=ed?'solid':'';$('edit').textContent=ed?'Fertig':'Korrigieren';trans();draw()};
+$('tr').onclick=e=>{const w=e.target.closest('.w'),t=e.target.closest('[data-t]');if(t)return load(P.c,+t.dataset.t);if(w&&getSelection().isCollapsed){const[i,k]=w.dataset.w.split('.');const q=cur().segs[i].words[k];if(q)load(P.c,q.a)}};
+/* Korrektur: unveränderte Wörter behalten ihre Zeit, neue teilen sich die Lücke */
+function realign(old,txt){const n=txt.trim().split(/\s+/).filter(Boolean),A=old.length,Z=n.length;if(!Z)return old;
+ const m=Array.from({length:A+1},()=>new Array(Z+1).fill(0));
+ for(let i=A-1;i>=0;i--)for(let j=Z-1;j>=0;j--)m[i][j]=old[i].w===n[j]?m[i+1][j+1]+1:Math.max(m[i+1][j],m[i][j+1]);
+ const r=new Array(Z);let i=0,j=0;while(i<A&&j<Z){if(old[i].w===n[j])r[j++]={...old[i++]};else if(m[i+1][j]>=m[i][j+1])i++;else j++}
+ for(j=0;j<Z;){if(r[j]){j++;continue}let k=j;while(k<Z&&!r[k])k++;let a=j?r[j-1].b:old[0].a,b=k<Z?r[k].a:old[A-1].b;if(b-a<.04*(k-j)&&j){const v=r[j-1],mid=(v.a+v.b)/2;v.b=a=mid}
+  const d=Math.max(0,b-a)/(k-j);for(let q=j;q<k;q++)r[q]={w:n[q],a:a+d*(q-j),b:a+d*(q-j+1),x:1};j=k}
+ return r}
+$('tr').addEventListener('focusout',e=>{const s=e.target.closest('.s');if(!ed||!s)return;const g=cur().segs[s.dataset.i];
+ if(e.target.tagName==='P'){const t=e.target.innerText.replace(/\s+/g,' ').trim();if(t&&t!==g.words.map(w=>w.w).join(' ')){const c=cur();setTimeout(()=>change(()=>{g.words=realign(g.words,t);void c}))}else if(!t)trans()}
+ if(e.target.tagName==='B'){const t=e.target.innerText.trim(),o=g.sp;if(t&&t!==o)setTimeout(()=>{change(()=>{clips.forEach(c=>c.segs.forEach(x=>{if(x.sp===o)x.sp=t}));S.plan.forEach(b=>{if(b.sp===o)b.sp=t})});toast(`${o} heißt jetzt überall ${t}`)})}});
+$('tr').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEditable){e.preventDefault();e.target.blur()}});
+function selWords(){const s=getSelection();if(s.isCollapsed||!s.rangeCount||ed)return null;const r=s.getRangeAt(0);if(!$('tr').contains(r.commonAncestorContainer))return null;
+ const a=[...$('tr').querySelectorAll('.w')].filter(w=>{if(!r.intersectsNode(w))return false;const q=document.createRange();q.selectNodeContents(w);return r.compareBoundaryPoints(Range.END_TO_START,q)<0&&r.compareBoundaryPoints(Range.START_TO_END,q)>0});
+ if(!a.length)return null;const g=e=>{const[i,k]=e.dataset.w.split('.');return cur().segs[i].words[k]};return{a:g(a[0]).a,b:g(a.at(-1)).b,r}}
+document.addEventListener('selectionchange',()=>{const x=selWords();if(!x){$('bub').style.display='none';return}PP.i=-1;P.rate=0;P.in=x.a;P.out=x.b;P.t=x.a;draw();
+ const q=x.r.getBoundingClientRect(),u=$('bub');u.style.display='block';u.style.left=Math.max(8,Math.min(innerWidth-u.offsetWidth-8,q.left+q.width/2-u.offsetWidth/2))+'px';u.style.top=Math.min(innerHeight-50,q.bottom+8)+'px'});
+$('bub').onpointerdown=e=>e.preventDefault();
+$('trb').onscroll=()=>$('bub').style.display='none';
+function fromRange(type){const c=cur(),a=P.in,z=P.out;if(a==null||z==null)return null;const ws=[];let sp='';c.segs.forEach(s=>s.words.forEach(w=>{if(w.a>=a-.03&&w.b<=z+.03){ws.push(w.w);sp=sp||s.sp}}));
+ if(!type)type=!sp||sp===N?'sit':'ot';return nb({type,clip:P.c,in:a,out:z,sp:sp===N?'':sp,text:type==='sit'&&sp!==N&&sp?'':ws.join(' ')})}
+function insert(b,at){if(!b)return;change(()=>{let i=at??S.plan.findIndex(x=>x.id===on)+1;if(at==null&&i===0)i=S.plan.length;S.plan.splice(i,0,b);on=b.id});sel(b.id,true);getSelection().removeAllRanges();toast(TY[b.type][0]+' im Schnittplan')}
+$('ao').onclick=()=>insert(fromRange('ot'));$('as').onclick=()=>insert(fromRange('sit'));$('bub').onclick=()=>insert(fromRange());
+
+/* ---------- Suche ---------- */
+let mode='w';
+function find(){const q=$('q').value.trim().toLowerCase(),r=[],ex=mode==='b'?['Geldsorgen','Zukunft','Familie','Hoffnung']:['Werft','Holz','Mutter'];
+ const tip=`<div class="find"><div class="row">${ex.map(x=>`<button class="line" data-q="${x}">${x}</button>`).join('')}</div></div>${mode==='b'?'<p class="note">Findet Stellen zum Thema, auch wenn das Wort nicht fällt. Im Entwurf sind einige Themen vorbereitet.</p>':''}`;
+ if(!q){$('hits').innerHTML=tip;return}
+ const qs=q.split(/\s+/).filter(x=>x.length>3);
+ clips.forEach(c=>c.segs.forEach(s=>{const t=s.words.map(w=>w.w).join(' '),k=t.toLowerCase().indexOf(q);
+  if(mode==='w'?k>=0:k>=0||(s.tags.split(' ').some(g=>qs.some(x=>g.startsWith(x)||x.startsWith(g))))){let a=s.words[0].a,p=0;if(k>=0)for(const w of s.words){if(p+w.w.length>k){a=w.a;break}p+=w.w.length+1}
+   r.push(`<button class="hit" data-c="${c.id}" data-t="${a}"><small class="tc">${esc(c.name)} ${tcf(c.tc0+a)}, ${esc(s.sp)}</small>${k>=0?esc(t.slice(0,k))+'<mark>'+esc(t.slice(k,k+q.length))+'</mark>'+esc(t.slice(k+q.length)):esc(t)}</button>`)}}));
+ $('hits').innerHTML=r.length?`<p class="note">${r.length} ${r.length===1?'Stelle':'Stellen'}</p>`+r.join(''):'<p class="note">Nichts gefunden. Mögliche Themen und Wörter:</p>'+tip}
+$('q').oninput=find;$('mode').onclick=e=>{const m=e.target.dataset.m;if(!m)return;mode=m;[...$('mode').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));find()};
+$('hits').onclick=e=>{const h=e.target.closest('.hit'),q=e.target.dataset.q;if(q){$('q').value=q;find()}else if(h){load(h.dataset.c,+h.dataset.t);if(innerWidth<=940)tab(1)}};
+
+/* ---------- Plan zeichnen ---------- */
+const tcs=b=>{const c=C(b.clip);return`${tcf(c.tc0+b.in)} – ${tcf(c.tc0+b.out)}`};
+function planUI(){
+ if(document.activeElement!==$('ttl'))$('ttl').textContent=S.title;if(document.activeElement!==$('goal'))$('goal').value=ms(S.goal);
+ $('blocks').innerHTML=S.plan.map(b=>`<article class="b ${b.type}${b.id===on?' on':''}" data-b="${b.id}" style="--k:var(${TY[b.type][1]})"><div><div class="k"><button class="g" draggable="true" title="Ziehen zum Verschieben" aria-label="Verschieben"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></svg></button>${TY[b.type][0]}<i class="d"></i></div>
+ ${b.sp?`<div class="bi">${esc(b.sp)}</div>`:''}${b.clip?`<button class="t tc" title="Im Player zeigen"><b>${esc(C(b.clip).name)}</b>${tcs(b)}</button>`:b.type==='ot'||b.type==='sit'?'<div class="miss">Stelle im Material fehlt</div>':''}
+ ${b.type==='mus'?'':`<div class="bi ed1" contenteditable="plaintext-only" role="textbox" aria-label="Bildhinweis" data-f="bild" data-p="Bildhinweis">${esc(b.bild)}</div>`}</div>
+ <div class="x ed1" contenteditable="plaintext-only" role="textbox" aria-label="${TY[b.type][0]}" spellcheck="true" lang="de" data-f="text" data-p="${b.type==='mus'?'Stimmung, Titel oder Link':'Text schreiben'}">${esc(b.text)}</div>
+ <div class="o">${b.type==='ot'||b.type==='sit'?'<button data-a="set">Bereich aus Player</button>':''}<button data-a="up" aria-label="Nach oben">Hoch</button><button data-a="dn" aria-label="Nach unten">Runter</button><button data-a="del">Löschen</button></div></article>`).join('')||'<p class="note" style="color:var(--pdim)">Noch leer. Text im Transkript markieren und hierher ziehen, oder unten einen Baustein anlegen.</p>';sums()}
+function sums(){const t=S.plan.reduce((a,b)=>a+len(b),0),d=S.goal-t;$('sum').textContent=ms(t);$('rest').textContent=Math.abs(d)<1?'passt genau':d>0?`noch ${ms(d)} frei`:`${ms(-d)} zu lang`;$('rest').style.color=d<-1?'var(--c-sit)':'';
+ S.plan.forEach(b=>{const e=document.querySelector(`[data-b="${b.id}"] .d`);if(e)e.textContent=b.type==='mus'?'':(b.type==='text'?'ca. ':'')+ms(len(b))});
+ $('strip').innerHTML=S.plan.filter(b=>len(b)).map(b=>`<button data-j="${b.id}" class="${b.id===on?'on':''}" title="${TY[b.type][0]}, ${ms(len(b))}" aria-label="${TY[b.type][0]}, ${ms(len(b))}" style="flex:${len(b)} 1 0;--k:var(${TY[b.type][1]})"></button>`).join('')}
+function sel(id,sc){on=id;document.querySelectorAll('.b').forEach(e=>e.classList.toggle('on',+e.dataset.b===id));document.querySelectorAll('#strip button').forEach(e=>e.classList.toggle('on',+e.dataset.j===id));if(sc){const e=document.querySelector(`[data-b="${id}"]`),p=$('blocks');if(e){const r=e.getBoundingClientRect(),q=p.getBoundingClientRect();if(r.top<q.top||r.bottom>q.bottom)p.scrollTop+=r.top-q.top-40}}}
+$('strip').onclick=e=>{const j=+e.target.dataset.j;if(j){sel(j,true);const b=S.plan.find(x=>x.id===j);if(b?.clip)load(b.clip,b.in)}};
+$('blocks').onclick=e=>{const el=e.target.closest('.b');if(!el)return;const id=+el.dataset.b,i=S.plan.findIndex(b=>b.id===id),b=S.plan[i],a=e.target.dataset.a;sel(id);
+ if(e.target.closest('.t')){load(b.clip,b.in);P.in=b.in;P.out=b.out;draw(true);if(innerWidth<=940)tab(1)}
+ if(a==='del'){change(()=>S.plan.splice(i,1));toast('Gelöscht. Rückgängig mit Strg+Z')}
+ if(a==='up'&&i)change(()=>S.plan.splice(i-1,0,...S.plan.splice(i,1)));
+ if(a==='dn'&&i<S.plan.length-1)change(()=>S.plan.splice(i+1,0,...S.plan.splice(i,1)));
+ if(a==='set'){if(P.in==null||P.out==null)return toast('Erst im Player oder Transkript einen Bereich markieren');const n=fromRange(b.type);change(()=>{b.clip=n.clip;b.in=n.in;b.out=n.out;if(b.type==='ot'){b.sp=n.sp;b.text=n.text||b.text}})}};
+let before=null;
+$('plan').addEventListener('focusin',e=>{before=pack();const b=e.target.closest('.b');if(b)sel(+b.dataset.b)});
+$('plan').addEventListener('input',e=>{const f=e.target.dataset.f;if(e.target===$('goal'))return;const t=e.target.innerText.replace(/\n$/,'');if(before){if(before!==pack()){}else{undo.push(before);redo=[]}before=null;hist()}
+ if(e.target===$('ttl'))S.title=t.trim();else if(f)S.plan.find(b=>b.id===+e.target.closest('.b').dataset.b)[f]=t;sums();save()});
+$('ttl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
+$('goal').onchange=()=>{const m=$('goal').value.trim().match(/^(\d+)(?::(\d{1,2}))?$/);if(m&&(+m[1]||+m[2]))change(()=>S.goal=+m[1]*60+(+m[2]||0));$('goal').value=ms(S.goal)};
+$('add').innerHTML=Object.entries(TY).map(([k,[n,c]])=>`<button data-k="${k}" style="--k:var(${c})">+ ${n}</button>`).join('');
+$('add').onclick=e=>{const k=e.target.dataset.k;if(!k)return;const b=(k==='ot'||k==='sit')&&P.in!=null&&P.out!=null?fromRange(k):nb({type:k});insert(b);document.querySelector(`[data-b="${b.id}"] .x`)?.focus()};
+/* Ziehen: Bausteine verschieben oder Text aus dem Transkript ablegen */
+let drag=null;const bl=$('plan');
+$('blocks').addEventListener('dragstart',e=>{const g=e.target.closest?.('.g');if(!g)return;drag=+g.closest('.b').dataset.b;e.dataTransfer.setData('text/plain','');e.dataTransfer.effectAllowed='move'});
+$('tr').addEventListener('dragstart',e=>{if(selWords())drag='tr';$('bub').style.display='none'});
+const spot=y=>{const a=[...document.querySelectorAll('.b')],i=a.findIndex(x=>{const r=x.getBoundingClientRect();return y<r.top+r.height/2});return i<0?a.length:i};
+const clear=()=>document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+bl.addEventListener('dragover',e=>{if(drag==null)return;e.preventDefault();clear();document.querySelectorAll('.b')[spot(e.clientY)]?.classList.add('drop')});
+bl.addEventListener('drop',e=>{if(drag==null)return;e.preventDefault();clear();let i=spot(e.clientY);if(drag==='tr')insert(fromRange(),i);else{const f=S.plan.findIndex(b=>b.id===drag);if(f>=0){if(f<i)i--;if(f!==i)change(()=>S.plan.splice(i,0,...S.plan.splice(f,1)))}}drag=null});
+document.addEventListener('dragend',()=>{drag=null;clear()});
+
+/* ---------- Fenster ---------- */
+const PR={Alles:{a:23,b:41,c:36,l:56,m:54},Sichten:{a:24,b:56,c:20,l:50,m:68},Korrigieren:{a:18,b:62,c:20,l:50,m:30},Schreiben:{a:14,b:32,c:54,l:50,m:42}};
+$('layouts').innerHTML=Object.keys(PR).map(k=>`<button data-l="${k}">${k}</button>`).join('');
+function layout(){const g=(i,v)=>$(i).style.setProperty('--g',v);g('c0',L.a);g('c1',L.b);g('c2',L.c);g('p-mat',L.l);g('p-find',100-L.l);g('p-play',L.m);g('p-tr',100-L.m);g('plan',1);[...$('layouts').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lay))}
+$('layouts').onclick=e=>{const k=e.target.dataset.l;if(k){unmax();lay=k;L={...PR[k]};layout();save()}};
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+function move(k,d){lay='';if(k==='a'){const s=L.a+L.b;L.a=cl(L.a+d,9,s-14);L.b=s-L.a}else if(k==='b'){const s=L.b+L.c;L.b=cl(L.b+d,14,s-14);L.c=s-L.b}else L[k]=cl(L[k]+d,14,86);layout()}
+document.querySelectorAll('.sp').forEach(s=>{const v=s.classList.contains('v'),k=s.dataset.s;s.tabIndex=0;s.setAttribute('role','separator');s.setAttribute('aria-label','Fenstergröße ändern');s.setAttribute('aria-orientation',v?'vertical':'horizontal');
+ s.onpointerdown=e=>{e.preventDefault();s.setPointerCapture(e.pointerId);s.classList.add('on');let p=v?e.clientX:e.clientY;const T=v?document.querySelector('main').clientWidth-32:s.parentNode.clientHeight-8;s.onpointermove=m=>{const q=v?m.clientX:m.clientY;move(k,(q-p)/T*100);p=q}};
+ s.onpointerup=s.onpointercancel=()=>{s.onpointermove=null;s.classList.remove('on');save()};
+ s.onkeydown=e=>{const d={ArrowLeft:-2,ArrowUp:-2,ArrowRight:2,ArrowDown:2}[e.key];if(d){e.preventDefault();e.stopPropagation();move(k,d);save()}}});
+const MAX='<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
+const unmax=()=>document.querySelectorAll('.pane.max').forEach(p=>p.classList.remove('max'));
+document.querySelectorAll('.pane').forEach(p=>{const b=document.createElement('button');b.className='ic';b.innerHTML=MAX;b.title='Fenster groß oder normal';b.setAttribute('aria-label',b.title);const f=()=>{const m=p.classList.contains('max');unmax();if(!m)p.classList.add('max')};b.onclick=f;p.querySelector('h2 .r').append(b);p.querySelector('h2').ondblclick=e=>{if(!e.target.closest('button'))f()}});
+const tab=i=>{unmax();document.querySelector('main').dataset.tab=i;[...$('tabs').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i))};
+$('tabs').innerHTML=['Material','Player','Schnittplan'].map(x=>`<button>${x}</button>`).join('');[...$('tabs').children].forEach((b,i)=>b.onclick=()=>tab(i));
+
+/* ---------- Dialoge ---------- */
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2400)};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('brand').onclick=()=>$('about').showModal();
+$('reset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}change(()=>{JSON.parse(base).forEach((c,i)=>c.forEach(([sp,w],k)=>{clips[i].segs[k].sp=sp;clips[i].segs[k].words=w}));clips.forEach(c=>c.name=names0[c.id]);S={title:'Die letzte Werft',goal:90,plan:demo()};L={...PR.Alles};lay='Alles'});layout();$('about').close()};
+const reel=n=>n.replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,8);
+$('names').onclick=()=>{$('tapes').innerHTML=clips.map(c=>`<label class="tape"><span>${esc(c.title)}<small>${esc(c.cam)}. Original: ${esc(c.orig)}${dup(c)?', mehrfach vergeben':''}</small></span><input id="n-${c.id}" value="${esc(c.name)}" autocomplete="off" spellcheck="false"><span class="e" id="e-${c.id}"></span></label>`).join('');chk();$('d-names').showModal()};
+function chk(){const v=clips.map(c=>$('n-'+c.id).value.trim());let ok=true;clips.forEach((c,i)=>{const n=v[i];let m='';if(!/^[A-Za-z0-9_]+$/.test(n))m='Nur Buchstaben, Zahlen und Unterstrich';else if(v.some((x,k)=>k!==i&&x.toLowerCase()===n.toLowerCase()))m='Dieser Name ist schon vergeben';else if(v.some((x,k)=>k!==i&&reel(x)===reel(n)))m='In der EDL sind nur 8 Zeichen möglich, gekürzt wäre der Name doppelt';if(m)ok=false;$('e-'+c.id).textContent=m});$('nameok').disabled=!ok;return v}
+$('tapes').oninput=chk;$('nameok').onclick=()=>{const v=chk();change(()=>clips.forEach((c,i)=>c.name=v[i]));$('d-names').close();toast('Bandnamen übernommen')};
+
+const norm=s=>s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu,' ').split(/\s+/).filter(Boolean);
+function locate(txt){const q=norm(txt);if(q.length<3)return null;let best=null;clips.forEach(c=>c.segs.forEach(s=>{if(s.sp===N)return;const w=s.words.map(x=>norm(x.w).join(''));let j=0;const hit=[];for(const t of q){const k=w.indexOf(t,j);if(k>=0&&(!hit.length||k-j<6)){hit.push(k);j=k+1}}const sc=hit.length/q.length;if(sc>.6&&(!best||sc>best.sc))best={sc,clip:c.id,sp:s.sp,in:s.words[hit[0]].a,out:s.words[hit.at(-1)].b}}));return best}
+function parse(t){const out=[];t.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
+ const m=line.match(/^(o-?ton|sprecher(?:text)?|off|situation|musik|bild)\b\s*([^:]*?):\s*(.*)$/i),k=m?m[1].toLowerCase():'';let body=m?m[3]:line;
+ if(k==='bild'){const l=out.at(-1);if(l)l.b.bild=body;else out.push({b:nb({type:'text',bild:body}),m:''});return}
+ const type=/^o-?ton/.test(k)?'ot':k==='situation'?'sit':k==='musik'?'mus':'text';
+ const full=line,tc=full.match(/\d\d:\d\d:\d\d(?::\d\d)?/g)||[],tape=[...clips].sort((a,b)=>b.name.length-a.name.length).find(c=>full.toLowerCase().includes(c.name.toLowerCase()));
+ const b=nb({type});let msg='',bad=0;
+ if(type==='ot'||type==='sit'){
+  if(m&&/\d\d:\d\d/.test(m[2]+m[3]))body=full.replace(/^[^:]*?(?=\s*[(\[]?\s*(?:\w+_\w+\s*)?\d\d:)/,'').replace(/\w+_\w+(?=[\s,]*\d\d:)/g,'').replace(/\d\d:\d\d:\d\d(?::\d\d)?/g,'').replace(/^[\s()\[\],:–-]+/,'');
+  body=body.replace(/^[„"“»]+|[“"”«]+$/g,'').trim();const q=type==='ot'?locate(body):null;
+  const fits=c=>{const a=secs(tc[0])-c.tc0;return a>=-.5&&a<=c.dur};
+  const cand=tc[0]?(tape?[tape]:clips).filter(fits):[];let c=cand.length===1?cand[0]:q&&cand.find(x=>x.id===q.clip);
+  if(c){const a=Math.max(0,secs(tc[0])-c.tc0);let z=tc[1]?secs(tc[1])-c.tc0:q&&q.clip===c.id&&q.out>a?q.out:a+5;if(z<=a)z=a+5;b.clip=c.id;b.in=a;b.out=Math.min(z,c.dur);msg='Timecode erkannt: '+c.name+' '+tcf(c.tc0+a)}
+  else if(q&&!tc[0]){b.clip=q.clip;b.in=q.in;b.out=q.out;msg='Im Transkript gefunden: '+C(q.clip).name+' '+tcf(C(q.clip).tc0+q.in)}
+  else{bad=1;msg=cand.length>1?`Timecode passt auf ${cand.map(x=>x.name).join(' und ')}. Bitte Bandnamen ergänzen`:tc[0]?'Timecode passt zu keinem Band':'Keine passende Stelle gefunden'}
+  if(type==='ot')b.sp=q?.sp||(b.clip&&C(b.clip).segs.find(s=>s.sp!==N&&s.words.at(-1).b>b.in)?.sp)||''}
+ b.text=body;out.push({b,m:msg,bad})});return out}
+let parsed=[];
+const prev=()=>{parsed=parse($('itx').value);$('ires').innerHTML=parsed.map(({b,m,bad})=>`<li><b>${TY[b.type][0]}</b> ${esc(b.text.slice(0,64))}${b.text.length>64?' …':''}${m?`<br><span class="${bad?'e':'y'}">${esc(m)}</span>`:''}</li>`).join('');$('iok').disabled=!parsed.length};
+$('itx').oninput=prev;
+$('imp').onclick=()=>{if(!$('itx').value)$('itx').value=`Sprechertext: Ihr Sohn Jonas hat ein Angebot aus dem Ausland. Entschieden hat er sich noch nicht.
+Bild: Jonas am Steg, schaut aufs Wasser
+O-Ton Jonas: „Ein Angebot aus Rotterdam liegt auf dem Tisch. Festes Gehalt, dreißig Tage Urlaub.“
+O-Ton Hanne T01_A001 10:23:57:00: „Jonas soll das nicht aus Pflicht machen.“
+Situation 10:23:30:00: Blick aus dem Fenster
+Musik: Klavier vom Anfang, nur zwei Takte`;prev();$('d-imp').showModal()};
+$('iok').onclick=()=>{const n=parsed.map(x=>x.b);change(()=>{S.plan.push(...n);on=n[0].id});sel(on,true);$('d-imp').close();$('itx').value='';if(innerWidth<=940)tab(2);toast(n.length+' Bausteine angehängt')};
+
+const asc=s=>s.replace(/[äöüÄÖÜß]/g,c=>({'ä':'ae','ö':'oe','ü':'ue','Ä':'Ae','Ö':'Oe','Ü':'Ue','ß':'ss'}[c])).replace(/[^\x20-\x7e]/g,' ');
+const EX={
+'Word-Text':['So liest sich der Plan im Word-Dokument für Redaktion und Abnahme.',()=>[S.title,`Länge ${ms(S.plan.reduce((a,b)=>a+len(b),0))}, Ziel ${ms(S.goal)}`,'',...S.plan.flatMap(b=>[(b.type==='ot'?'O-Ton'+(b.sp?' '+b.sp:''):TY[b.type][0])+(b.clip?`  ${C(b.clip).name}  ${tcs(b)}`:'')+(b.type==='mus'?'':`  (${ms(len(b))})`),...(b.bild?['Bild: '+b.bild]:[]),b.type==='ot'?`„${b.text}“`:b.text,'']),'Erstellt mit Papierschnitt, paperorbit.studio'].join('\n')],
+'EDL':['Rohschnitt für Avid, Premiere und Resolve. Sprechertext lässt eine Lücke und steht als Marker darin.',()=>{let r=36000*FPS,n=0;const o=['TITLE: '+asc(S.title).toUpperCase().slice(0,60),'FCM: NON-DROP FRAME',''],T=f=>tcf(f/FPS);S.plan.forEach(b=>{if(b.type==='text'||b.type==='mus'||!b.clip){o.push(`* LOC: ${T(r)} ${b.type==='mus'?'MAGENTA':'WHITE'}   ${asc(TY[b.type][0]+': '+b.text).replace(/\s+/g,' ').slice(0,90)}`);r+=fr(len(b));return}
+ const c=C(b.clip),a=fr(c.tc0+b.in),z=fr(c.tc0+b.out),d=z-a;o.push(`${String(++n).padStart(3,'0')}  ${reel(c.name).padEnd(8)} B     C        ${T(a)} ${T(z)} ${T(r)} ${T(r+d)}`,'* FROM CLIP NAME: '+c.name);if(b.bild)o.push('* COMMENT: '+asc(b.bild));r+=d});return o.join('\n')}],
+'ALE':['Bandliste für Avid. Ordnet jedem Clip den eindeutigen Namen im Feld Tape zu.',()=>['Heading','FIELD_DELIM\tTABS','VIDEO_FORMAT\t1080','AUDIO_FORMAT\t48khz','FPS\t25','','Column','Name\tTape\tTracks\tStart\tEnd\tOriginalname','','Data',...clips.map(c=>[c.title,c.name,'VA1A2',tcf(c.tc0),tcf(c.tc0+c.dur),c.orig].join('\t'))].join('\n')]};
+const ex=k=>{$('ehint').textContent=EX[k][0];$('etx').value=EX[k][1]();[...$('etabs').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===k))};
+$('etabs').innerHTML=Object.keys(EX).map(k=>`<button>${k}</button>`).join('');$('etabs').onclick=e=>{if(EX[e.target.textContent])ex(e.target.textContent)};
+$('exp').onclick=()=>{ex('Word-Text');$('d-exp').showModal()};
+$('ecopy').onclick=async()=>{try{await navigator.clipboard.writeText($('etx').value);$('ecopy').textContent='Kopiert'}catch(e){$('etx').select();$('ecopy').textContent='Markiert, jetzt Strg+C'}setTimeout(()=>$('ecopy').textContent='Kopieren',1800)};
+
+/* ---------- Tasten ---------- */
+$('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo);
+const hist=()=>{$('undo').disabled=!undo.length;$('redo').disabled=!redo.length};
+document.addEventListener('keydown',e=>{const t=e.target,ty=t.isContentEditable||/INPUT|TEXTAREA/.test(t.tagName);if(document.querySelector('dialog[open]'))return;
+ if((e.ctrlKey||e.metaKey)&&!ty){const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();step(undo,redo)}else if(k==='y'||k==='z'){e.preventDefault();step(redo,undo)}return}
+ if(ty||e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();
+ if(e.key==='Escape')return unmax();
+ if(k===' '&&t.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(k==='k'){PP.i=-1;P.rate=0;draw()}else if(k==='l'){PP.i=-1;P.rate=P.rate>0?Math.min(8,P.rate*2):1;go()}else if(k==='j'){PP.i=-1;P.rate=P.rate<0?Math.max(-8,P.rate*2):-1;go()}else if(k==='i')mark('in');else if(k==='o')mark('out');
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();nudge((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/FPS))}});
+function all(){clipList();trans();planUI();find();hist();draw()}
+layout();tab(1);on=S.plan[4]?.id??null;all();draw(true);
+addEventListener('pagehide',save);
+}
+</script>
+</body>
+</html>
