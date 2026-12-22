@@ -231,9 +231,9 @@ drohne:svg(`<rect width="320" height="180" fill="#2f6b7c"/><g class="mv"><path d
 wait:svg('<rect width="320" height="180" fill="#26333a"/><path d="M0 118h320v62H0z" fill="#1a2429"/><path d="M40 118 84 60h150l46 58z" fill="#3a4a52"/><path d="M120 118V84h30v34z" fill="#e3c98d"/>')};
 
 /* ---------- Beispielmaterial ---------- */
-const H='Hanne Petersen',J='Jonas Petersen',B='Uwe Brandt',N='Notiz';
+const H='Hanne Palsen',J='Jonas Palsen',B='Uwe Brandt',N='Notiz';
 const clips=[
-{id:'a',name:'T01_A001',orig:'A001',cam:'Kamera A, Drehtag 1',title:'Interview Hanne Petersen',tc0:secs('10:23:10:00'),sc:'hanne',segs:[
+{id:'a',name:'T01_A001',orig:'A001',cam:'Kamera A, Drehtag 1',title:'Interview Hanne Palsen',tc0:secs('10:23:10:00'),sc:'hanne',segs:[
 [2,H,'Mein Großvater hat hier angefangen, da gab es noch keinen Strom in der Halle. Der hat die Planken über dem Feuer gebogen.','familie herkunft geschichte tradition handwerk früher'],
 [13,H,'Früher waren wir elf Werften an diesem Ufer. Elf. Heute sind wir die letzte, die noch ein Boot aus Holz bauen kann.','niedergang ende letzte verlust früher geschichte tradition'],
 [25,H,'Nachts liege ich wach und rechne. Das Holz kostet das Doppelte, und die Bank ruft inzwischen jede Woche an.','geld geldsorgen finanzen schulden sorgen angst kosten'],
@@ -243,7 +243,7 @@ const clips=[
 [3,N,'Hanne setzt die letzte Planke am Rumpf. Licht fällt schräg durch die Fenster, viel Staub in der Luft.','handwerk arbeit atmosphäre'],
 [16,J,'Halt mal gegen. Noch ein Stück. So, jetzt.','arbeit handwerk familie'],
 [24,N,'Beide lachen, die Planke sitzt. Gute Nahaufnahme der Hände.','freude familie glück']]},
-{id:'c',name:'T02_A001',orig:'A001',cam:'Kamera A, Drehtag 2',title:'Interview Jonas Petersen',tc0:secs('10:23:00:00'),sc:'jonas',segs:[
+{id:'c',name:'T02_A001',orig:'A001',cam:'Kamera A, Drehtag 2',title:'Interview Jonas Palsen',tc0:secs('10:23:00:00'),sc:'jonas',segs:[
 [2,J,'Ich habe in Hamburg Schiffbau studiert, da ging es nur um Stahl und Computer. Holz war etwas fürs Museum.','ausbildung herkunft zukunft'],
 [13,J,'Meine Mutter sagt immer, ich muss nicht. Aber wie sie das sagt, da hört man schon, was sie sich wünscht.','familie nachfolge druck erwartung generationen'],
 [25,J,'Ein Angebot aus Rotterdam liegt auf dem Tisch. Festes Gehalt, dreißig Tage Urlaub. So etwas gibt es hier nicht.','geld gehalt zukunft abschied jobangebot'],
@@ -254,7 +254,7 @@ const clips=[
 {id:'e',name:'T03_A001',orig:'A001',cam:'Kamera A, Drehtag 3',title:'Interview Bürgermeister Uwe Brandt',tc0:secs('14:10:00:00'),sc:'brandt',segs:[
 [2,B,'Wir haben für das Ufer einen Investor. Das sind vierzig Wohnungen und eine Promenade für alle.','geld investor zukunft wohnungen politik'],
 [12,B,'Natürlich hängt mein Herz auch an der Werft. Aber von Herzblut kann die Gemeinde keine Straße bezahlen.','geld finanzen politik kosten konflikt'],
-[23,B,'Wenn Frau Petersen bis zum Frühjahr ein Konzept vorlegt, dann reden wir noch einmal. Das ist mein Wort.','zukunft hoffnung frist lösung politik']]},
+[23,B,'Wenn Frau Palsen bis zum Frühjahr ein Konzept vorlegt, dann reden wir noch einmal. Das ist mein Wort.','zukunft hoffnung frist lösung politik']]},
 {id:'f',name:'T03_B001',orig:'B001',cam:'Kamera B, Drehtag 3',title:'Gemeinderat, Abendsitzung',tc0:secs('19:04:00:00'),sc:'wait',prog:62,segs:[]}];
 const mkWords=(txt,a)=>{let t=a;return txt.split(/\s+/).filter(Boolean).map(w=>{const d=.13+w.length*.052,o={w,a:t,b:t+d};t+=d+(/[.,]$/.test(w)?.22:.03);return o})};
 clips.forEach(c=>{c.segs=c.segs.map(([a,sp,tx,tags])=>({sp,tags,words:mkWords(tx,a)}));const l=c.segs.at(-1);c.dur=l?l.words.at(-1).b+5:40});
@@ -269,7 +269,7 @@ const ot=(c,s,x=0,y)=>{const g=C(c).segs[s],w=g.words.slice(x,y);return nb({type
 const demo=()=>[
 nb({type:'mus',text:'Ruhiges Klavier, später eine einzelne Geige. Zurückhaltend, nicht traurig.'}),
 nb({type:'sit',clip:'d',in:2,out:10,text:'Das Ufer am frühen Morgen, die Kamera fliegt auf die Werft zu.',bild:'Titel über das Wasser legen'}),
-nb({type:'text',text:'Elf Werften standen einmal an diesem Ufer. Übrig ist nur eine. Hier baut Hanne Petersen Boote aus Holz, wie schon ihr Großvater.',bild:'Leere Grundstücke, dann Schild der Werft'}),
+nb({type:'text',text:'Elf Werften standen einmal an diesem Ufer. Übrig ist nur eine. Hier baut Hanne Palsen Boote aus Holz, wie schon ihr Großvater.',bild:'Leere Grundstücke, dann Schild der Werft'}),
 nb({type:'sit',clip:'b',in:3,out:12,text:'Hanne setzt die letzte Planke. Atmo stehen lassen.',bild:'Nah auf die Hände'}),
 ot('a',1,8),
 nb({type:'text',text:'Doch das Geld wird knapp. Und die Gemeinde hat eigene Pläne für das Grundstück.',bild:'Rechnungen auf der Werkbank'}),
@@ -280,7 +280,7 @@ let S={title:'Die letzte Werft',goal:90,plan:demo()}, on=null, undo=[],redo=[];
 let L={a:23,b:41,c:36,l:56,m:54},lay='Alles';
 const pack=()=>JSON.stringify({S,T:snapT(),n:clips.map(c=>c.name)});
 const unpack=j=>{const o=JSON.parse(j);S=o.S;o.T.forEach((c,i)=>c.forEach(([sp,w],k)=>{clips[i].segs[k].sp=sp;clips[i].segs[k].words=w}));o.n.forEach((n,i)=>clips[i].name=n);uid=Math.max(0,...S.plan.map(b=>b.id))+1};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o){unpack(o.d);L=o.L;lay=o.lay}}catch(e){}
+try{const o=JSON.parse((localStorage.getItem(KEY)||'null').replaceAll('Peter'+'sen','Palsen'));if(o){unpack(o.d);L=o.L;lay=o.lay}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({d:pack(),L,lay}))}catch(e){}};
 const change=f=>{undo.push(pack());if(undo.length>80)undo.shift();redo=[];f();all();save()};
 const step=(from,to)=>{if(!from.length)return;to.push(pack());unpack(from.pop());all();save()};
